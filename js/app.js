@@ -1,0 +1,347 @@
+/* Acciones, guardado, navegación y arranque. */
+const chan = 'BroadcastChannel' in window ? new BroadcastChannel('ritmo') : null;
+const reindex = () => { IDX = Logic.buildIndex(S.entries, S.workouts, S.habits); };
+
+// Guarda primero en disco y solo entonces en pantalla: si falla, lo que ves sigue siendo verdad.
+let queue = Promise.resolve(), lastStamp = 0;
+const lock = f => (queue = queue.then(f, f)); // las escrituras propias y las recibidas nunca se cruzan
+const stamp = () => (lastStamp = Math.max(Date.now(), lastStamp + 1));
+function applyOps(ops) {
+  ops.forEach(([s, act, v]) => {
+    const id = act === 'del' ? v : v.id, i = S[s].findIndex(x => x.id === id);
+    if (act === 'del') { if (i >= 0) S[s].splice(i, 1); } else if (i >= 0) S[s][i] = v; else S[s].push(v);
+  });
+  reindex(); if (chan) chan.postMessage(DB.name);
+}
+const save = (...list) => lock(async () => {
+  const ops = list.flatMap(([s, act, v]) => act === 'del' ? [[s, act, v], ['deleted', 'put', { id: s + '|' + v, at: stamp() }]] : [[s, act, { ...v, updatedAt: stamp() }]]);
+  try { await DB.write(ops); } catch (e) { console.error(e); toast('No se pudo guardar. Comprueba el espacio libre o si estás en navegación privada.', null, true); return false; }
+  applyOps(ops); Sync.touched(); return true;
+});
+const applyRemote = data => lock(async () => {
+  const ops = Logic.mergeOps(S, data); if (!ops.length) return;
+  await DB.write(ops); applyOps(ops); TODAY = D.today(Number(settings().dayEndsAt)); theme(); ui.stale = true;
+});
+// No redibujar mientras se escribe: se espera a que se cierre el formulario o se salga del campo.
+function refreshIfStale() { const a = document.activeElement; if (ui.stale && !$('#dlg').open && !(a && a.matches('input:not([type=checkbox]),textarea,select'))) { ui.stale = false; render(); } }
+function syncChanged() { if (route() === 'ajustes' || (Sync.error && Sync.error.kind !== 'offline')) ui.stale = true; refreshIfStale(); }
+const put = (s, v) => save([s, 'put', v]), del = (s, id) => save([s, 'del', id]);
+const setSettings = o => put('settings', { ...settings(), ...o });
+
+const route = () => { const r = location.hash.slice(1); return V[r] ? r : 'hoy'; };
+function render(top) {
+  const r = route(), el = $('#main'), a = document.activeElement, key = a && el.contains(a) ? (a.id ? '#' + CSS.escape(a.id) : a.dataset.act ? [...Object.entries(a.dataset)].map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : '') : '';
+  CHARTS = [];
+  try { el.innerHTML = V[r](); } catch (e) { console.error(e); el.innerHTML = empty('Esta pantalla no se pudo mostrar', 'Tus datos siguen guardados. Recarga la página; si se repite, descarga una copia desde Ajustes.', btn('reload', 'Recargar')); }
+  drawCharts();
+  const cur = MAIN.includes(r) ? r : 'mas', link = ([id, t], c = '') => `<a href="#${id}" class="${c}" ${id === r || (id === 'mas' && cur === 'mas') ? 'aria-current="page"' : ''}>${icon(id)}<span>${t}</span></a>`;
+  $('#nav').innerHTML = '<div class="brand">Ritmo</div>' + NAV.filter(n => n[0] !== 'logros' || settings().gamify).map(n => link(n, MAIN.includes(n[0]) ? '' : 'only-d')).join('') + link(['mas', 'Más'], 'only-m');
+  const bad = !isDemo() && Sync.error && Sync.error.kind !== 'offline', old = !isDemo() && !Sync.on && S.entries.length > 20 && (!settings().lastBackup || D.diff(settings().lastBackup, TODAY) > 30);
+  $('#banner').innerHTML = isDemo() ? `<span><strong>Datos de demostración.</strong> Son inventados y están separados de los tuyos.</span> ${btn('demoOff', 'Salir', { cls: 'btn small' })}` : bad ? `<span>Sincronización detenida. ${esc(Sync.error.msg)}</span> <a class="btn small" href="#ajustes">Revisar</a>` : old ? `<span>Hace tiempo que no guardas una copia de seguridad.</span> ${btn('export', 'Descargar copia', { cls: 'btn small' })}` : '';
+  document.title = (NAV.find(n => n[0] === r) || ['', 'Más'])[1] + ' · Ritmo';
+  if (top) { scrollTo(0, 0); el.focus({ preventScroll: true }); } else if (key) { const f = el.querySelector(key); if (f) f.focus({ preventScroll: true }); }
+}
+const theme = () => { const t = settings().theme; if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
+
+/* ---------- Registros ---------- */
+async function setEntry(h, date, patch, silent) {
+  const id = Logic.entryId(h.id, date), prev = S.entries.find(e => e.id === id), e = { id, habitId: h.id, date, value: 0, ...prev, ...patch, updatedAt: Date.now() };
+  delete e.auto; if (e.rest) { e.value = 0; e.items = []; }
+  const blank = !(e.value > 0) && !e.note && !e.rest;
+  if (blank && !prev) return true;
+  const was = Logic.isDone(h, date, IDX), lv = Logic.levelInfo(Logic.xpTotal(S.habits, IDX)).level;
+  if (!await (blank ? del('entries', id) : put('entries', e))) return false;
+  render();
+  const undo = async () => { await (prev ? put('entries', prev) : del('entries', id)); render(); };
+  const now = Logic.isDone(h, date, IDX), up = settings().gamify && Logic.levelInfo(Logic.xpTotal(S.habits, IDX)).level;
+  if (up > lv) toast('Has llegado al nivel ' + up + '.', undo);
+  else if (now && !was) { const k = Logic.streak(h, IDX, TODAY); toast(k.current > 1 && k.current === k.best && k.current % 5 === 0 ? `«${h.name}»: tu mejor racha, ${streakText(k.current, k.unit)}.` : `«${h.name}» hecho.`, undo); }
+  else if (!silent && was && !now) toast(`«${h.name}» desmarcado.`, undo);
+  return true;
+}
+
+/* ---------- Archivos ---------- */
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+const backup = () => JSON.stringify({ app: 'ritmo', version: 1, exportedAt: new Date().toISOString(), data: S });
+const fileName = ext => 'ritmo' + (isDemo() ? '-demo' : '') + '-' + TODAY + ext;
+async function snapshot(id) {
+  if (isDemo() || !S.habits.length) return;
+  const old = (await DB.snapshots()).sort((a, b) => a.at - b.at); if (id === TODAY && old.some(s => s.id === id)) return;
+  const ops = [['snapshots', 'put', { id, at: Date.now(), json: backup() }]]; old.slice(0, Math.max(0, old.length - 6)).forEach(s => ops.push(['snapshots', 'del', s.id])); await DB.write(ops);
+}
+function importPreview(data) {
+  $('#dlg').draft = data;
+  dialog('Importar datos', `<p>El archivo contiene ${plural(data.habits.length, 'hábito', 'hábitos')}, ${plural(data.entries.length, 'registro', 'registros')}, ${plural(data.goals.length, 'objetivo', 'objetivos')} y ${plural(data.workouts.length, 'entrenamiento', 'entrenamientos')}.</p><p><strong>Combinar</strong> conserva lo que tienes y añade lo que falta; si un registro existe en ambos, gana el más reciente. <strong>Reemplazar</strong> sustituye todo. Antes se guarda una copia automática.</p><footer class="wrap">${btn('closeDialog', 'Cancelar')}${btn('importAll', 'Reemplazar', { cls: 'btn danger' })}${btn('importMerge', 'Combinar', { cls: 'btn primary' })}</footer>`);
+}
+async function applyData(data, msg) {
+  try {
+    // Lo restaurado es la decisión más reciente: se marca así para que la sincronización la respete.
+    const kept = new Map(), gone = new Map(S.deleted.map(t => [t.id, t]));
+    Logic.STORES.forEach(s => { kept.set(s, new Set(data[s].map(r => r.id))); });
+    Logic.STORES.filter(s => s !== 'deleted').forEach(s => S[s].forEach(r => { if (!kept.get(s).has(r.id)) gone.set(s + '|' + r.id, { id: s + '|' + r.id, at: stamp() }); }));
+    data.deleted = [...gone.values()];
+    await snapshot('antes-' + Date.now()); await DB.replaceAll(data); await reload(); Sync.touched(); closeDialog(); render(true); toast(msg); if (chan) chan.postMessage(DB.name); }
+  catch (e) { console.error(e); toast('No se pudo importar. Tus datos anteriores siguen intactos.', null, true); }
+}
+async function reload() {
+  S = await DB.load();
+  if (!S.settings.length) {
+    const ops = [['settings', 'put', { id: 'main', theme: 'auto', gamify: true, dayEndsAt: 0 }]];
+    if (!S.categories.length) CATEGORIES.forEach(c => ops.push(['categories', 'put', c]));
+    if (!S.exercises.length) EXERCISES.forEach(e => ops.push(['exercises', 'put', e]));
+    await DB.write(ops); S = await DB.load();
+  }
+  TODAY = D.today(Number(settings().dayEndsAt)); reindex(); theme();
+}
+function aiText(notes) {
+  const a = D.add(TODAY, -27), L = ['Actúa como apoyo para revisar mis hábitos. Usa solo estos datos, no inventes nada, no des consejos médicos, separa hechos de suposiciones y explica cada sugerencia. Propón como mucho tres cambios pequeños y pregúntame antes de darlos por buenos.', '', `HECHOS REGISTRADOS (${a} a ${TODAY})`];
+  activeHabits().forEach(h => { const c = Logic.compliance([h], IDX, a, TODAY, TODAY), g = cfg(h).goals, k = Logic.streak(h, IDX, TODAY); L.push(`- ${h.name}: ${freqText(cfg(h).freq).toLowerCase()}, meta ${g.target} ${h.unit || ''}${g.min ? ' (mínimo ' + g.min + ')' : ''}. Cumplido ${c.done} de ${c.expected}. Racha ${streakText(k.current, k.unit)}.`); });
+  const gs = S.goals.filter(g => g.status === 'active'); if (gs.length) L.push('', 'OBJETIVOS'); gs.forEach(g => { const x = Logic.goalDiagnosis(g, IDX, S.habits, TODAY); L.push(`- ${g.title}: avance ${pct(x.progress)}, tiempo transcurrido ${pct(x.elapsed)}, vence ${g.dueDate}.`); });
+  const ws = doneWorkouts().filter(w => w.date >= a); if (ws.length) L.push('', `ENTRENAMIENTOS: ${ws.length}`);
+  const ins = Logic.insights(S, IDX, TODAY).filter(i => notes || !i.id.startsWith('mood')); if (ins.length) L.push('', 'PATRONES ESTADÍSTICOS (correlación no es causa)'); ins.forEach(i => L.push(`- ${i.title}. ${i.why}`));
+  if (notes) { L.push('', 'ÁNIMO Y NOTAS'); S.journal.filter(j => j.date >= a).sort((x, y) => x.date < y.date ? -1 : 1).forEach(j => L.push(`- ${j.date}: ánimo ${j.mood || '-'}, energía ${j.energy || '-'}. ${j.text || ''}`)); }
+  return L.join('\n');
+}
+
+/* ---------- Temporizador de descanso ---------- */
+let audio = null;
+function tickTimer() {
+  const el = $('#timer'), t = ui.timer; if (!t) { el.hidden = true; return; }
+  const s = Math.ceil((t - Date.now()) / 1000);
+  if (s <= 0) { ui.timer = null; el.hidden = true; if (navigator.vibrate) navigator.vibrate([200, 100, 200]); beep(); toast('Descanso terminado.'); return; }
+  if (el.hidden) { el.innerHTML = `<b></b>${btn('rest', '−15', { cls: '', aria: 'Quitar 15 segundos', d: { n: -15 } })}${btn('rest', '+15', { cls: '', aria: 'Añadir 15 segundos', d: { n: 15 } })}${btn('restStop', 'Saltar', { cls: '' })}`; el.hidden = false; }
+  $('b', el).textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function beep() { try { const o = audio.createOscillator(), g = audio.createGain(); g.gain.setValueAtTime(.2, audio.currentTime); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .6); o.frequency.value = 660; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .6); } catch (e) { /* sin sonido */ } }
+const liveSave = async f => { const w = structuredClone(activeWorkout()); f(w); return put('workouts', w); };
+const blankSet = (kind, last) => last ? { ...last, done: false, rpe: null } : kind === 'strength' ? { weight: null, reps: null, rpe: null, done: false } : kind === 'time' ? { seconds: null, rpe: null, done: false } : { minutes: null, km: null, rpe: null, done: false };
+function workoutItem(exerciseId, sets) {
+  const h = Logic.exerciseHistory(exerciseId, S.workouts), last = h.length ? h[h.length - 1].sets : [], kind = exOf(exerciseId).kind;
+  return { exerciseId, pain: false, note: '', sets: Array.from({ length: sets }, (_, i) => blankSet(kind, last[Math.min(i, last.length - 1)])) };
+}
+async function startWorkout(name, routineId, items) {
+  if (activeWorkout()) { toast('Ya tienes un entrenamiento en curso.'); return; }
+  if (await put('workouts', { id: uid(), date: TODAY, name, routineId, status: 'active', startedAt: Date.now(), minutes: 0, energy: null, note: '', items })) { closeDialog(); ui.gymTab = 'entrenar'; if (route() === 'gimnasio') render(true); else location.hash = 'gimnasio'; }
+}
+const newHabit = () => ({ id: uid(), icon: '⭐', name: '', type: 'check', unit: '', step: 1, categoryId: (S.categories[0] || {}).id, moment: '', items: [], reminder: '', startDate: TODAY, archivedAt: null, pauses: [], order: S.habits.length, config: [{ from: TODAY, freq: { kind: 'daily' }, goals: { min: null, target: 1, ideal: null } }] });
+const newGoal = () => ({ id: uid(), title: '', why: '', horizon: 'quarter', startDate: TODAY, dueDate: D.add(TODAY, 90), priority: 2, difficulty: 2, status: 'active', mode: 'milestones', milestones: [], habitIds: [], initial: 0, current: 0, target: '', unit: '', sumHabitId: '' });
+const moveMonth = (k, n) => D.addMonths(k, n);
+
+/* ---------- Acciones ---------- */
+const A = {
+  closeDialog, reload: () => location.reload(),
+  goToday() { ui.date = null; render(true); },
+  day(d) { const k = D.add(ui.date || TODAY, Number(d.n)); ui.date = k >= TODAY ? null : k; render(); },
+  openDay(d) { ui.date = d.date === TODAY ? null : d.date; location.hash = 'hoy'; if (route() === 'hoy') render(true); },
+  async toggle(d) { const h = habit(d.id), date = ui.date || TODAY, e = IDX.get(Logic.entryId(h.id, date)); if (e && e.auto) return toast('Se cumple por el entrenamiento registrado ese día.'); await setEntry(h, date, Logic.isDone(h, date, IDX) ? { value: 0, rest: false } : { value: Logic.configAt(h, date).goals.target, rest: false }); },
+  async step(d) { const h = habit(d.id), date = ui.date || TODAY, e = S.entries.find(x => x.id === Logic.entryId(h.id, date)), v = Math.round(((e && e.value || 0) + Number(d.n) * (h.step || 1)) * 100) / 100; await setEntry(h, date, { value: Math.max(0, h.type === 'percent' ? Math.min(100, v) : v), rest: false }, true); },
+  async item(d) { const h = habit(d.id), date = ui.date || TODAY, e = S.entries.find(x => x.id === Logic.entryId(h.id, date)), cur = e && e.items || [], items = cur.includes(d.item) ? cur.filter(i => i !== d.item) : cur.concat(d.item); await setEntry(h, date, { items, value: items.length, rest: false }, true); },
+  entry(d) { const date = d.date || ui.date || TODAY; entryDialog(habit(d.id), date); },
+  async mood(d) { const j = S.journal.find(x => x.id === d.date) || { id: d.date, date: d.date, text: '' }, v = Number(d.v); await put('journal', { ...j, [d.k]: j[d.k] === v ? null : v }); render(); },
+  writeDay: d => dayDialog(d.date), review: d => reviewDialog(d.type, d.date),
+
+  newHabit: () => habitForm(newHabit()), editHabit: d => habitForm(habit(d.id)), habitInfo: d => habitInfo(habit(d.id)),
+  async move(d) { const l = activeHabits(), i = l.findIndex(h => h.id === d.id), j = i + Number(d.n); if (i < 0 || j < 0 || j >= l.length) return; l.splice(j, 0, l.splice(i, 1)[0]); await save(...l.map((h, n) => ['habits', 'put', { ...h, order: n }])); render(); },
+  async pause(d) { const h = habit(d.id), open = h.pauses.some(p => !p.to); await put('habits', { ...h, pauses: open ? h.pauses.map(p => p.to ? p : { ...p, to: TODAY }).filter(p => p.to > p.from) : h.pauses.concat({ from: TODAY, to: null }) }); closeDialog(); render(); toast(open ? 'Hábito reanudado.' : 'En pausa: no contará hasta que lo reanudes.'); },
+  async archive(d) { const h = habit(d.id); await put('habits', { ...h, archivedAt: TODAY }); closeDialog(); render(); toast('Archivado. Su historial se conserva.', async () => { await put('habits', h); render(); }); },
+  async unarchive(d) { const h = habit(d.id), pauses = h.archivedAt < TODAY ? h.pauses.map(p => p.to ? p : { ...p, to: h.archivedAt }).concat({ from: h.archivedAt, to: TODAY }) : h.pauses; await put('habits', { ...h, archivedAt: null, pauses }); closeDialog(); render(); },
+  async deleteHabit(d) {
+    const h = habit(d.id), es = S.entries.filter(e => e.habitId === h.id);
+    if (!await confirmBox('Eliminar «' + esc(h.name) + '»', `Se borrará el hábito y ${es.length === 1 ? 'su único registro' : 'sus ' + es.length + ' registros'}. No se puede deshacer. Si solo quieres dejar de verlo, archívalo.`, 'Eliminar')) return;
+    await save(['habits', 'del', h.id], ...es.map(e => ['entries', 'del', e.id]), ...S.challenges.filter(c => c.habitId === h.id).map(c => ['challenges', 'del', c.id]), ...S.goals.filter(g => g.habitIds.includes(h.id)).map(g => ['goals', 'put', { ...g, habitIds: g.habitIds.filter(x => x !== h.id) }])); render(); toast('Hábito eliminado.');
+  },
+  categories() { dialog('Categorías', `<form data-form="categories" class="form">${S.categories.map(c => `<div class="row"><i class="dot" style="background:var(--s${Number(c.color) || 0})"></i><input name="c-${esc(c.id)}" value="${esc(c.name)}" maxlength="40" aria-label="Nombre de categoría" style="flex:1">${S.habits.some(h => h.categoryId === c.id) ? '<small>En uso</small>' : ib('deleteCategory', 'close', 'Eliminar ' + c.name, { id: c.id })}</div>`).join('')}${field('Nueva categoría', input('new', '', 'maxlength="40"'))}<footer>${btn('closeDialog', 'Cancelar')}<button class="btn primary">Guardar</button></footer></form>`); },
+  async deleteCategory(d) { await del('categories', d.id); A.categories(); render(); },
+
+  newGoal: () => goalForm(newGoal()), editGoal: d => goalForm(S.goals.find(g => g.id === d.id)),
+  async goalDone(d) { const g = S.goals.find(x => x.id === d.id); await put('goals', { ...g, status: 'done', doneAt: TODAY }); render(); toast('Objetivo logrado.', async () => { await put('goals', g); render(); }); },
+  async goalOpen(d) { await put('goals', { ...S.goals.find(x => x.id === d.id), status: 'active' }); render(); },
+  async deleteGoal(d) { if (await confirmBox('Eliminar objetivo', 'Se borrarán el objetivo y sus hitos. Los hábitos no cambian.', 'Eliminar')) { await del('goals', d.id); render(); } },
+  goalValue(d) { const g = S.goals.find(x => x.id === d.id); dialog(esc(g.title), `<form data-form="goalValue" data-id="${esc(g.id)}" class="form">${field('Valor actual' + (g.unit ? ' en ' + esc(g.unit) : ''), input('current', g.current, 'inputmode="decimal" autocomplete="off"'))}<p class="err" role="alert"></p><footer><button class="btn primary">Guardar</button></footer></form>`); },
+
+  startAny() { if (activeWorkout()) { ui.gymTab = 'entrenar'; location.hash = 'gimnasio'; return; } const r = S.routines.find(x => x.days.includes(D.dow(TODAY))); ui.gymTab = 'entrenar'; location.hash = 'gimnasio'; if (r) toast('Hoy toca ' + r.name + '.'); },
+  startFree: () => startWorkout('Entrenamiento libre', null, []),
+  startRoutine(d) { const r = S.routines.find(x => x.id === d.id); return startWorkout(r.name, r.id, r.items.map(i => workoutItem(i.exerciseId, i.sets))); },
+  newRoutine: () => routineForm({ id: uid(), name: '', days: [], rest: 90, items: [] }), editRoutine: d => routineForm(S.routines.find(r => r.id === d.id)),
+  async deleteRoutine(d) { if (await confirmBox('Eliminar rutina', 'Los entrenamientos ya hechos se conservan.', 'Eliminar')) { await del('routines', d.id); render(); } },
+  newExercise: () => exerciseForm({ id: uid(), name: '', kind: 'strength' }), editExercise: d => exerciseForm(exOf(d.id)), exerciseInfo: d => exerciseInfo(exOf(d.id)),
+  async deleteExercise(d) { await del('exercises', d.id); closeDialog(); render(); },
+  workoutInfo: d => workoutInfo(S.workouts.find(w => w.id === d.id)),
+  async deleteWorkout(d) { if (await confirmBox('Eliminar entrenamiento', 'Se borrarán sus series y dejará de contar en récords y hábitos. No se puede deshacer.', 'Eliminar')) { await del('workouts', d.id); render(); } },
+  async reopenWorkout(d) { if (activeWorkout()) return toast('Termina antes el entrenamiento en curso.'); await put('workouts', { ...S.workouts.find(w => w.id === d.id), status: 'active' }); closeDialog(); ui.gymTab = 'entrenar'; if (route() === 'gimnasio') render(true); else location.hash = 'gimnasio'; },
+  async discardWorkout() { if (await confirmBox('Descartar entrenamiento', 'Se perderá lo registrado en esta sesión.', 'Descartar')) { ui.timer = null; await del('workouts', activeWorkout().id); render(true); } },
+  finishWorkout() {
+    const w = activeWorkout(), n = w.items.reduce((t, i) => t + i.sets.filter(s => s.done).length, 0); if (!n) return toast('Marca al menos una serie como hecha, o descarta la sesión.');
+    dialog('Terminar entrenamiento', `<form data-form="finish" class="form"><p>${plural(n, 'serie hecha', 'series hechas')}, ${fmt(Logic.workoutVolume(w), 0)} kg de volumen. Las series sin marcar no se guardan.</p><div class="two">${field('Fecha', `<input type="date" name="date" value="${w.date}" max="${TODAY}" required>`)}${field('Duración en minutos', input('minutes', w.minutes || Math.min(240, Math.max(1, Math.round((Date.now() - w.startedAt) / 60000))), 'inputmode="numeric"'))}</div>${field('Energía', `<select name="energy">${opts([['', 'Sin anotar'], ...MOODS.map((m, i) => [i + 1, m])], w.energy)}</select>`)}${field('Nota', `<textarea name="note" rows="2" maxlength="500">${esc(w.note)}</textarea>`)}<p class="err" role="alert"></p><footer>${btn('closeDialog', 'Seguir entrenando')}<button class="btn primary">Guardar entrenamiento</button></footer></form>`);
+  },
+  async exAdd() { const id = $('#addEx').value; if (!id) return; await liveSave(w => w.items.push(workoutItem(id, 3))); render(); },
+  async exRemove(d) { const it = activeWorkout().items[d.i]; if (it.sets.some(s => s.done) && !await confirmBox('Quitar ejercicio', 'Se perderán las series ya marcadas.', 'Quitar')) return; await liveSave(w => w.items.splice(d.i, 1)); render(); },
+  async setAdd(d) { await liveSave(w => { const it = w.items[d.i]; it.sets.push(blankSet(exOf(it.exerciseId).kind, it.sets[it.sets.length - 1])); }); render(); },
+  async setRemove(d) { const old = structuredClone(activeWorkout()); await liveSave(w => w.items[d.i].sets.splice(d.j, 1)); render(); toast('Serie eliminada.', async () => { await put('workouts', old); render(); }); },
+  async setDone(d) {
+    const w = activeWorkout(), it = w.items[d.i], s = it.sets[d.j], k = exOf(it.exerciseId).kind;
+    if (!s.done && !(k === 'strength' ? s.reps > 0 : k === 'time' ? s.seconds > 0 : s.minutes > 0 || s.km > 0)) return toast(k === 'strength' ? 'Escribe las repeticiones primero.' : 'Escribe cuánto hiciste primero.');
+    if (!s.done) { try { audio = audio || new AudioContext(); audio.resume(); } catch (e) { /* sin sonido */ } const r = S.routines.find(x => x.id === w.routineId); ui.timer = Date.now() + ((r && r.rest) || 90) * 1000; tickTimer(); }
+    await liveSave(x => { const q = x.items[d.i].sets[d.j]; q.done = !q.done; }); render();
+  },
+  rest(d) { if (ui.timer) { ui.timer += Number(d.n) * 1000; tickTimer(); } }, restStop() { ui.timer = null; tickTimer(); },
+  gymTab(d) { ui.gymTab = d.v; render(); },
+  calMode(d) { if (d.v === 'day') { ui.date = !ui.calDate || ui.calDate >= TODAY ? null : ui.calDate; location.hash = 'hoy'; } else { ui.calMode = d.v; render(); } },
+  calMove(d) { const c = ui.calDate || TODAY, n = Number(d.n), k = ui.calMode === 'week' ? D.add(c, 7 * n) : moveMonth(c, ui.calMode === 'year' ? 12 * n : n); ui.calDate = k > TODAY ? TODAY : k; render(); },
+
+  async tipApply(d) {
+    const i = Logic.insights(S, IDX, TODAY).find(x => x.id === d.id); if (!i) return; const h = habit(i.habitId);
+    habitForm(h, i.change || null); $('#dlg form').tip = i.id;
+  },
+  async tipDismiss(d) { await put('decisions', { id: d.id, date: TODAY, choice: 'rechazada' }); render(); toast('No volverá a aparecer en 30 días.'); },
+  newReward() { dialog('Nueva recompensa', `<form data-form="reward" class="form">${field('Qué te vas a dar', input('title', '', 'maxlength="80"'))}${field('Puntos que cuesta', input('cost', 300, 'inputmode="numeric"'), 'Cumplir una meta da 10 puntos.')}<p class="err" role="alert"></p><footer><button class="btn primary">Guardar</button></footer></form>`); },
+  async claim(d) { const r = S.rewards.find(x => x.id === d.id); await put('rewards', { ...r, claimed: r.claimed.concat(TODAY) }); render(); toast('Disfrútalo: ' + r.title, async () => { await put('rewards', r); render(); }); },
+  async deleteReward(d) { const r = S.rewards.find(x => x.id === d.id); await del('rewards', d.id); render(); toast('Recompensa eliminada.', async () => { await put('rewards', r); render(); }); },
+  newChallenge() { dialog('Nuevo desafío', `<form data-form="challenge" class="form">${field('Hábito', `<select name="habitId">${opts(activeHabits().map(h => [h.id, h.name]))}</select>`)}<div class="two">${field('Veces', input('times', 10, 'inputmode="numeric"'))}${field('Hasta', `<input type="date" name="dueDate" value="${D.add(TODAY, 14)}" min="${TODAY}">`)}</div><p class="err" role="alert"></p><footer><button class="btn primary">Guardar</button></footer></form>`); },
+  async deleteChallenge(d) { const c = S.challenges.find(x => x.id === d.id); await del('challenges', d.id); render(); toast('Desafío eliminado.', async () => { await put('challenges', c); render(); }); },
+
+  async askNotify() { await Notification.requestPermission(); render(); },
+  ics() { if (!S.habits.some(h => h.reminder && Logic.isActive(h, TODAY))) return toast('Ningún hábito activo tiene hora de recordatorio. Añádela al editarlo.'); download(fileName('.ics'), Logic.ics(S.habits, TODAY), 'text/calendar'); },
+  async export() { download(fileName('.json'), backup(), 'application/json'); await setSettings({ lastBackup: TODAY }); render(); toast('Copia descargada. Contiene todo sin cifrar: guárdala en un lugar privado.'); },
+  exportLock() { if (!window.crypto || !crypto.subtle) return toast('El cifrado necesita abrir la app en localhost o con HTTPS.', null, true); dialog('Copia cifrada', `<form data-form="lock" class="form"><p>Elige una frase larga. Si la olvidas, nadie podrá abrir la copia.</p>${field('Frase', '<input type="password" name="p1" autocomplete="new-password">')}${field('Repítela', '<input type="password" name="p2" autocomplete="new-password">')}<p class="err" role="alert"></p><footer><button class="btn primary">Cifrar y descargar</button></footer></form>`); },
+  import() {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = async () => {
+      try {
+        const f = i.files[0]; if (!f) return; if (f.size > 5e7) throw new Error('El archivo es demasiado grande.');
+        let o; try { o = JSON.parse(await f.text()); } catch (e) { throw new Error('El archivo no es una copia de Ritmo.'); }
+        if (o && o.encrypted) { dialog('Copia cifrada', `<form data-form="unlock" class="form">${field('Frase', '<input type="password" name="p" autocomplete="off">')}<p class="err" role="alert"></p><footer><button class="btn primary">Abrir</button></footer></form>`); $('#dlg form').draft = o; } else importPreview(Logic.validateBackup(o));
+      } catch (e) { toast(e.message, null, true); }
+    }; i.click();
+  },
+  importAll() { const d = $('#dlg').draft; Logic.STORES.forEach(s => { d[s] = d[s].map(r => ({ ...r, updatedAt: stamp() })); }); return applyData(d, 'Datos reemplazados.'); },
+  importMerge() {
+    const d = $('#dlg').draft, out = {};
+    Logic.STORES.forEach(s => { const m = new Map(S[s].map(x => [x.id, x])); d[s].forEach(x => { const c = m.get(x.id); if (!c) m.set(x.id, { ...x, updatedAt: stamp() }); else if ((x.updatedAt || 0) > (c.updatedAt || 0)) m.set(x.id, x); }); out[s] = [...m.values()]; });
+    return applyData(out, 'Datos combinados.');
+  },
+  csv: () => download(fileName('.csv'), Logic.csv(S), 'text/csv'),
+  async snaps() { const l = (await DB.snapshots()).sort((a, b) => b.at - a.at); dialog('Copias automáticas', `<p class="muted">Una al día, en este mismo navegador. Protegen de un error, no de perder el dispositivo.</p>${l.length ? `<ul class="list">${l.map(s => `<li><span class="hname">${new Date(s.at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}</span>${btn('restoreSnap', 'Revisar', { cls: 'btn small', d: { id: s.id } })}</li>`).join('')}</ul>` : '<p>Todavía no hay ninguna.</p>'}`); },
+  async restoreSnap(d) { try { importPreview(Logic.validateBackup(JSON.parse((await DB.snapshots()).find(s => s.id === d.id).json))); } catch (e) { toast(e.message, null, true); } },
+  aiText() { dialog('Resumen para una IA', `<label class="chk"><input type="checkbox" data-change="aiNotes"> Incluir ánimo y notas personales</label><textarea id="ai" rows="14" aria-label="Resumen">${esc(aiText(false))}</textarea><p class="muted">Al pegarlo en otro servicio, ese servicio recibirá estos datos. Borra lo que no quieras compartir.</p><footer>${btn('aiCopy', 'Copiar', { cls: 'btn primary' })}</footer>`, true); },
+  async aiCopy() { const t = $('#ai'); try { await navigator.clipboard.writeText(t.value); toast('Resumen copiado.'); closeDialog(); } catch (e) { t.select(); toast('Cópialo con Cmd+C o Ctrl+C.'); } },
+  syncForm() { dialog('Conectar sincronización', `<form data-form="sync" class="form"><ol class="plain"><li><a href="https://github.com/new?name=ritmo-datos&visibility=private" target="_blank" rel="noopener">Crea un repositorio privado</a> llamado «ritmo-datos».</li><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crea una clave de acceso</a>: en «Repository access» elige solo ese repositorio y en «Permissions» añade «Contents» con «Read and write».</li><li>Pega aquí la clave. En tu otro dispositivo repite solo este paso, con la misma frase.</li></ol>
+    ${field('Repositorio', input('repo', '', 'placeholder="tu-usuario/ritmo-datos" autocapitalize="none" autocomplete="off" spellcheck="false"'))}${field('Clave de acceso', '<input type="password" name="token" autocomplete="off">')}${field('Frase de cifrado', '<input type="password" name="p1" autocomplete="off">', 'Al menos 12 caracteres. Guárdala bien: sin ella, lo guardado en GitHub no se puede abrir.')}${field('Repite la frase', '<input type="password" name="p2" autocomplete="off">', 'Solo hace falta en el primer dispositivo.')}
+    <p class="err" role="alert"></p><footer>${btn('closeDialog', 'Cancelar')}<button class="btn primary">Conectar</button></footer></form>`, true); },
+  async syncNow() { await Sync.now(); render(); toast(Sync.error ? Sync.error.msg : 'Sincronizado.', null, !!Sync.error); },
+  async syncOff() { if (await confirmBox('Desconectar este dispositivo', 'Tus datos se quedan aquí y también en GitHub. Dejarán de actualizarse entre sí.', 'Desconectar')) { await Sync.disconnect(); render(); } },
+  async demoOn() { await DB.open('ritmo-demo'); await DB.replaceAll(demoData(TODAY)); localStorage.setItem('ritmo-demo', '1'); await reload(); ui.timer = null; ui.date = null; if (route() === 'hoy') render(true); else location.hash = 'hoy'; },
+  async demoOff() { localStorage.removeItem('ritmo-demo'); await DB.destroy('ritmo-demo'); await DB.open('ritmo'); await reload(); Sync.now(); ui.timer = null; ui.date = null; ui.fHabit = ui.fGoal = ui.fCat = ''; if (route() === 'hoy') render(true); else location.hash = 'hoy'; },
+  async wipe() {
+    if (!await confirmBox('Eliminar todos los datos', 'Se borrarán hábitos, registros, objetivos, entrenamientos, notas y copias automáticas de este navegador. No se puede deshacer.' + (Sync.on ? ' Este dispositivo se desconectará; para borrar también lo sincronizado, elimina el repositorio en GitHub y repite esto en tus otros dispositivos.' : '') + ' Descarga antes una copia si dudas.', 'Eliminar todo')) return;
+    await Sync.disconnect(); await DB.destroy('ritmo'); localStorage.clear(); location.hash = 'hoy'; location.reload();
+  }
+};
+
+/* ---------- Formularios: devuelven un texto de error o nada ---------- */
+const F = {
+  async onboard(f) { const c = [...f.querySelectorAll('[name=t]:checked')]; if (!c.length) { toast('Elige al menos uno o crea el tuyo.'); return; } await save(...c.map((x, i) => ['habits', 'put', habitFromTemplate(TEMPLATES[x.value], uid(), TODAY, i)])); if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); render(true); },
+  async habit(f, v) {
+    const base = f.draft, type = f.elements.type.value, isNew = !habit(base.id), t = k => (v[k] || '').trim(), int = k => Math.round(num(v[k]) || 0);
+    const items = type === 'list' ? [...new Set(t('items').split('\n').map(x => x.trim()).filter(Boolean))].map(name => (base.items || []).find(i => i.name === name) || { id: uid(), name }) : [];
+    const simple = type === 'check' || type === 'workout', bad = !simple && ['min', 'target', 'ideal'].some(k => t(k) && num(v[k]) === null);
+    if (bad) return 'Las metas deben ser números, por ejemplo 7,5.';
+    const goals = simple ? { min: null, target: 1, ideal: null } : { min: num(v.min) || null, target: num(v.target) || 0, ideal: num(v.ideal) || null };
+    const kind = v.freq, old = cfg(base).freq, every = int('every');
+    const freq = kind === 'weekdays' ? { kind, days: [...f.querySelectorAll('[name=day]:checked')].map(x => Number(x.value)) } : kind === 'perWeek' || kind === 'perMonth' ? { kind, times: int('times') } : kind === 'interval' ? { kind, every, anchor: isNew ? v.startDate : old.kind === 'interval' && old.every === every ? old.anchor : TODAY } : { kind: 'daily' };
+    let h = { ...base, icon: t('icon'), name: t('name'), categoryId: v.categoryId, moment: v.moment, type, items, reminder: v.reminder || '', startDate: v.startDate || '', unit: simple || type === 'list' ? '' : type === 'duration' ? 'min' : type === 'percent' ? '%' : t('unit'), step: num(v.step) || 1 };
+    h = isNew || h.startDate > TODAY ? { ...h, config: [{ from: h.startDate, freq, goals }] } : Logic.withConfig(h, TODAY, freq, goals);
+    const err = Logic.validateHabit(h); if (err.length) return err.join('\n');
+    if (!isNew && S.entries.some(e => e.habitId === h.id && e.date < h.startDate)) return 'Hay registros anteriores a esa fecha de inicio.';
+    const first = h.config.reduce((a, b) => a.from < b.from ? a : b); if (h.startDate < first.from) h.config = h.config.map(c => c === first ? { ...c, from: h.startDate } : c);
+    const ops = [['habits', 'put', h]]; if (f.tip) ops.push(['decisions', 'put', { id: f.tip, date: TODAY, choice: 'aceptada' }]);
+    if (await save(...ops)) { closeDialog(); render(); toast(isNew ? 'Hábito creado.' : 'Cambios guardados.'); }
+  },
+  async entry(f, v) {
+    const h = habit(f.dataset.id), date = f.dataset.date, p = { note: (v.note || '').trim(), rest: !!v.rest };
+    if (h.type === 'check' || (h.type === 'workout' && !f.elements.done.disabled)) p.value = v.done ? 1 : 0;
+    else if (f.elements.value) { if ((v.value || '').trim() && num(v.value) === null) return 'Escribe un número, por ejemplo 7,5.'; p.value = num(v.value) || 0; if (h.type === 'percent' && p.value > 100) return 'Un porcentaje no puede pasar de 100.'; }
+    if (await setEntry(h, date, p, true)) closeDialog();
+  },
+  async journal(f, v) { const d = f.dataset.date, j = S.journal.find(x => x.id === d) || { id: d, date: d }; if (await put('journal', { ...j, text: v.text.trim() })) { closeDialog(); render(); } },
+  async review(f, v) { const { type, date } = f.dataset; if (![v.good, v.hard, v.change].some(x => x.trim())) { closeDialog(); return; } if (await put('reviews', { id: type + '|' + date, type, date, good: v.good.trim(), hard: v.hard.trim(), change: v.change.trim() })) { closeDialog(); render(); toast('Revisión guardada.'); } },
+  async goal(f, v) {
+    const b = f.draft, mode = v.mode, target = num(v.target);
+    if (!v.title.trim()) return 'Escribe qué quieres conseguir.'; if (!D.isKey(v.startDate) || !D.isKey(v.dueDate) || v.dueDate <= v.startDate) return 'La fecha límite debe ser posterior al inicio.';
+    if (mode !== 'milestones' && target === null) return 'Indica el valor final.'; if (mode === 'metric' && num(v.initial) === target) return 'El valor final debe ser distinto del inicial.'; if (mode === 'habit' && !(target > 0)) return 'El total debe ser mayor que cero.';
+    const milestones = v.milestones.split('\n').map(x => x.trim()).filter(Boolean).map(title => b.milestones.find(m => m.title === title) || { id: uid(), title, done: false }), habitIds = [...f.querySelectorAll('[name=habit]:checked')].map(x => x.value), isNew = !S.goals.some(g => g.id === b.id), initial = num(v.initial) || 0;
+    if (mode === 'habit' && !habitIds.includes(v.sumHabitId)) habitIds.push(v.sumHabitId);
+    if (await put('goals', { ...b, title: v.title.trim(), why: v.why.trim(), horizon: v.horizon, priority: Number(v.priority), difficulty: Number(v.difficulty), startDate: v.startDate, dueDate: v.dueDate, mode, milestones, habitIds, target, initial, current: isNew || b.mode !== 'metric' ? initial : b.current, unit: v.unit.trim(), sumHabitId: v.sumHabitId || '' })) { closeDialog(); render(); }
+  },
+  async goalValue(f, v) { const n = num(v.current); if (n === null) return 'Escribe un número.'; await put('goals', { ...S.goals.find(g => g.id === f.dataset.id), current: n }); closeDialog(); render(); },
+  async routine(f, v) { const id = f.dataset.id, chosen = [...f.querySelectorAll('[name=ex]:checked')].map(x => x.value), old = (S.routines.find(r => r.id === id) || { items: [] }).items.map(i => i.exerciseId); if (!v.name.trim()) return 'Ponle un nombre a la rutina.'; if (!chosen.length) return 'Elige al menos un ejercicio.';
+    chosen.sort((a, b) => (old.indexOf(a) + 1 || 99) - (old.indexOf(b) + 1 || 99));
+    await put('routines', { id, name: v.name.trim(), days: [...f.querySelectorAll('[name=day]:checked')].map(x => Number(x.value)), rest: Math.min(900, Math.max(10, num(v.rest) || 90)), items: chosen.map(exerciseId => ({ exerciseId, sets: Math.min(20, Math.max(1, Math.round(num(v['sets-' + exerciseId]) || 3))) })) }); closeDialog(); render(); },
+  async exercise(f, v) { const lo = Math.round(num(v.repMin) || 0), hi = Math.round(num(v.repMax) || 0); if (!v.name.trim()) return 'Ponle un nombre.'; if (lo < 1 || hi < lo) return 'Revisa el rango de repeticiones.'; await put('exercises', { id: f.dataset.id, name: v.name.trim(), kind: f.elements.kind.value, repMin: lo, repMax: hi, increment: num(v.increment) || 2.5 }); closeDialog(); render(); },
+  async finish(f, v) { if (!D.isKey(v.date) || v.date > TODAY) return 'Elige una fecha que no sea futura.'; const m = num(v.minutes); if (!m || m > 1440) return 'Revisa la duración.'; const ok = await liveSave(w => { Object.assign(w, { status: 'done', date: v.date, minutes: Math.round(m), energy: Number(v.energy) || null, note: v.note.trim() }); w.items.forEach(i => { i.sets = i.sets.filter(s => s.done); }); w.items = w.items.filter(i => i.sets.length); });
+    if (!ok) return; ui.timer = null; const last = doneWorkouts().find(w => w.date === v.date); const pr = last ? last.items.filter(i => { const e = exOf(i.exerciseId), k = Logic.recordFields[e.kind][0], h = Logic.exerciseHistory(e.id, S.workouts), me = h.find(x => x.workoutId === last.id); return h.length > 1 && me && me[k] > 0 && h.every(x => x === me || x[k] < me[k]); }).map(i => exName(i.exerciseId)) : [];
+    closeDialog(); ui.gymTab = 'historial'; render(true); toast(pr.length ? 'Récord personal en ' + pr.join(', ') + '.' : 'Entrenamiento guardado.'); },
+  async categories(f, v) { const ops = S.categories.filter(c => (v['c-' + c.id] || '').trim() && v['c-' + c.id].trim() !== c.name).map(c => ['categories', 'put', { ...c, name: v['c-' + c.id].trim() }]); if (v.new.trim()) ops.push(['categories', 'put', { id: uid(), name: v.new.trim(), color: S.categories.length < 8 ? [1, 2, 3, 4, 5, 6, 7, 8].find(n => !S.categories.some(c => c.color === n)) || 0 : 0 }]); if (ops.length) await save(...ops); closeDialog(); render(); },
+  async reward(f, v) { const cost = Math.round(num(v.cost) || 0); if (!v.title.trim()) return 'Escribe la recompensa.'; if (cost < 1) return 'El coste debe ser mayor que cero.'; await put('rewards', { id: uid(), title: v.title.trim(), cost, claimed: [] }); closeDialog(); render(); },
+  async challenge(f, v) { const times = Math.round(num(v.times) || 0); if (!D.isKey(v.dueDate) || v.dueDate < TODAY) return 'Elige una fecha futura.'; const max = D.diff(TODAY, v.dueDate) + 1; if (times < 1 || times > max) return `En ese plazo caben entre 1 y ${max} veces.`; await put('challenges', { id: uid(), habitId: v.habitId, times, startDate: TODAY, dueDate: v.dueDate }); closeDialog(); render(); },
+  async sync(f, v) {
+    const m = v.repo.trim().replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/?$/, ''); if (!/^[\w.-]+\/[\w.-]+$/.test(m)) return 'El repositorio se escribe así: tu-usuario/ritmo-datos.';
+    if (!v.token.trim()) return 'Pega la clave de acceso.'; if (v.p1.length < 12) return 'La frase necesita al menos 12 caracteres.';
+    $('.err', f).textContent = 'Conectando…'; let e; try { e = await Sync.connect(m, v.token.trim(), v.p1, v.p2); } catch (x) { if (!x.kind) throw x; return x.message; }
+    closeDialog(); ui.stale = false; render(); toast(e ? e.msg : 'Conectado. Todo está sincronizado.', null, !!e);
+  },
+  async lock(f, v) { if (v.p1.length < 10) return 'Usa al menos 10 caracteres.'; if (v.p1 !== v.p2) return 'Las frases no coinciden.'; const t = await Vault.lock(backup(), v.p1); download(fileName('-cifrada.json'), t, 'application/json'); await setSettings({ lastBackup: TODAY }); closeDialog(); render(); toast('Copia cifrada descargada.'); },
+  async unlock(f, v) { try { importPreview(Logic.validateBackup(JSON.parse(await Vault.unlock(f.draft, v.p)))); } catch (e) { return e.message; } }
+};
+
+/* ---------- Eventos ---------- */
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  try { await A[b.dataset.act](b.dataset); } catch (x) { console.error(x); toast('Algo falló y no se completó la acción.', null, true); }
+});
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault(); if (f.busy) return; f.busy = true;
+  try { const msg = await F[f.dataset.form](f, Object.fromEntries(new FormData(f))); const el = $('.err', f); if (el) { el.textContent = msg || ''; if (msg) el.scrollIntoView({ block: 'nearest' }); } }
+  catch (x) { console.error(x); toast('Algo falló y no se guardó.', null, true); } finally { f.busy = false; }
+});
+document.addEventListener('input', e => { if (e.target.id === 'hq') { ui.hq = e.target.value; const p = e.target.selectionStart; render(); const q = $('#hq'); q.focus(); q.setSelectionRange(p, p); } });
+document.addEventListener('change', async e => {
+  const t = e.target, d = t.dataset, f = t.closest('form');
+  if (f && f.dataset.form === 'habit') return syncHabitForm(f);
+  if (f && f.dataset.form === 'goal') { if (t.name === 'horizon') f.elements.dueDate.value = D.add(f.elements.startDate.value || TODAY, { week: 7, month: 30, quarter: 90, year: 365 }[t.value]); return syncGoalForm(f); }
+  if (d.filter && t.id !== 'hq') { ui[d.filter] = t.value; return render(); }
+  if (d.setting) { await setSettings({ [d.setting]: t.type === 'checkbox' ? t.checked : d.setting === 'dayEndsAt' ? Number(t.value) : t.value }); TODAY = D.today(Number(settings().dayEndsAt)); theme(); return render(); }
+  if (d.set) { const [i, j, k] = d.set.split(','), v = num(t.value); if (t.value.trim() && v === null) { t.value = ''; toast('Escribe solo números.'); } return liveSave(w => { w.items[i].sets[j][k] = k === 'rpe' && v ? Math.min(10, v) : v; }); }
+  if (d.exnote) return liveSave(w => { w.items[d.exnote].note = t.value.trim(); });
+  if (d.change === 'pain') { await liveSave(w => { w.items[d.i].pain = t.checked; }); return render(); }
+  if (d.change === 'milestone') { const g = S.goals.find(x => x.id === d.id); await put('goals', { ...g, milestones: g.milestones.map(m => m.id === d.m ? { ...m, done: t.checked, doneAt: t.checked ? TODAY : null } : m) }); return render(); }
+  if (d.change === 'aiNotes') $('#ai').value = aiText(t.checked);
+});
+document.addEventListener('pointerover', e => showTip(e.target.closest && e.target.closest('[data-tip]')));
+document.addEventListener('focusin', e => showTip(e.target.closest('[data-tip]')));
+document.addEventListener('scroll', () => showTip(null), { passive: true });
+addEventListener('hashchange', () => { closeDialog(); render(true); });
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawCharts, 120); });
+if (chan) chan.onmessage = async e => { if (e.data === DB.name && !$('#dlg').open) { await reload(); render(); } };
+
+/* ---------- Cambio de día y recordatorios (solo con la app abierta) ---------- */
+function minute() {
+  const t = D.today(Number(settings().dayEndsAt)); if (t !== TODAY) { TODAY = t; reindex(); if (!$('#dlg').open) render(); }
+  const n = new Date(), now = n.getHours() * 60 + n.getMinutes();
+  S.habits.filter(h => h.reminder && Logic.isScheduled(h, TODAY) && !Logic.isDone(h, TODAY, IDX) && Logic.level(h, TODAY, IDX) !== 'rest').forEach(h => {
+    const p = Logic.periodProgress(h, IDX, TODAY, TODAY), [a, b] = h.reminder.split(':').map(Number), late = now - a * 60 - b, k = 'ritmo-aviso-' + h.id;
+    if (late < 0 || late > 5 || localStorage.getItem(k) === TODAY || (p && p.done >= p.quota)) return;
+    localStorage.setItem(k, TODAY);
+    if ('Notification' in window && Notification.permission === 'granted') { try { new Notification(h.name, { body: 'Es la hora que elegiste.', icon: 'icons/icon-192.png', tag: h.id }); return; } catch (e) { /* algunos móviles solo admiten avisos del service worker */ } }
+    toast('Recordatorio: ' + h.name);
+  });
+}
+
+(async function boot() {
+  try {
+    await DB.open(localStorage.getItem('ritmo-demo') ? 'ritmo-demo' : 'ritmo'); await reload(); render();
+    setInterval(() => { tickTimer(); refreshIfStale(); }, 250); Sync.start().catch(console.error); setInterval(() => { if (!document.hidden) Sync.now(); }, 300000); addEventListener('online', () => Sync.now()); setInterval(minute, 30000); minute(); document.addEventListener('visibilitychange', () => { if (!document.hidden) minute(); Sync.now(); });
+    snapshot(TODAY).catch(console.error);
+  } catch (e) { console.error(e); $('#main').innerHTML = empty('No se pudo abrir el almacenamiento', 'Ritmo guarda los datos en el navegador. Sal de la navegación privada, cierra otras pestañas de Ritmo y recarga.', btn('reload', 'Recargar')); }
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(console.error);
+})();
