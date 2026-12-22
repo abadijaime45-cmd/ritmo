@@ -1,6 +1,6 @@
 /* Primero la red (para recibir mejoras) y, si no hay, la copia guardada: la app abre sin conexión. */
 // Al publicar cambios, sube este número y los «?v=» de index.html a la vez.
-const CACHE = 'ritmo-v5';
+const CACHE = 'ritmo-v6';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/logic.js', 'js/db.js', 'js/demo.js', 'js/ui.js', 'js/sync.js', 'js/ia.js', 'js/views.js', 'js/app.js', 'js/ayudante.js', 'js/registro.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ritmo-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

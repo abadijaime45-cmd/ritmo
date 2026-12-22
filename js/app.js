@@ -41,7 +41,12 @@ function render(top) {
   document.title = reg ? 'Te damos la bienvenida · Ritmo' : (NAV.find(n => n[0] === r) || ['', 'Más'])[1] + ' · Ritmo';
   if (top) { scrollTo(0, 0); el.focus({ preventScroll: true }); } else if (key) { const f = el.querySelector(key); if (f) f.focus({ preventScroll: true }); }
 }
-const theme = () => { const t = settings().theme; if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
+// En claude.ai el aspecto «como el sistema» lo pone el visor: solo se cambia si se eligió claro u oscuro.
+const theme = () => {
+  const t = settings().theme, d = document.documentElement.dataset;
+  if (t !== 'auto') { if (!d.visor) d.visor = d.theme || 'auto'; d.theme = t; }
+  else if (d.visor) { if (d.visor === 'auto') delete d.theme; else d.theme = d.visor; delete d.visor; }
+};
 
 /* ---------- Registros ---------- */
 // En un total semanal, «hecho» es llegar a la suma de la semana, no apuntar algo un día.
@@ -239,7 +244,8 @@ const A = {
   async demoOn() { await DB.open('ritmo-demo'); await DB.replaceAll(demoData(TODAY)); await reload(); ui.timer = null; ui.date = null; if (route() === 'hoy') render(true); else location.hash = 'hoy'; },
   async demoOff() { localStorage.removeItem('ritmo-demo'); await DB.destroy('ritmo-demo'); await DB.open('ritmo'); await reload(); Sync.now(); ui.timer = null; ui.date = null; ui.fHabit = ui.fGoal = ui.fCat = ''; if (route() === 'hoy') render(true); else location.hash = 'hoy'; },
   async wipe() {
-    if (!await confirmBox('Eliminar todos los datos', 'Se borrarán hábitos, registros, objetivos, entrenamientos, notas y copias automáticas de este navegador. No se puede deshacer.' + (Sync.on ? ' Este dispositivo se desconectará; para borrar también lo sincronizado, elimina el repositorio en GitHub y repite esto en tus otros dispositivos.' : '') + ' Descarga antes una copia si dudas.', 'Eliminar todo')) return;
+    if (self.EN_CLAUDE && !await confirmBox('Eliminar todos los datos', 'Se borrarán de tu cuenta y de este navegador hábitos, registros, entrenamientos, menús y notas. No se puede deshacer. Cierra antes Ritmo en tus otros dispositivos.', 'Eliminar todo')) return;
+    if (!self.EN_CLAUDE && !await confirmBox('Eliminar todos los datos', 'Se borrarán hábitos, registros, objetivos, entrenamientos, notas y copias automáticas de este navegador. No se puede deshacer.' + (Sync.on ? ' Este dispositivo se desconectará; para borrar también lo sincronizado, elimina el repositorio en GitHub y repite esto en tus otros dispositivos.' : '') + ' Descarga antes una copia si dudas.', 'Eliminar todo')) return;
     await Sync.disconnect(); await Llave.clear(); await DB.destroy('ritmo'); localStorage.clear(); location.hash = 'hoy'; location.reload();
   }
 };
@@ -349,5 +355,5 @@ document.addEventListener('DOMContentLoaded', async function boot() {
     // Si el navegador mezcla archivos de dos versiones, los pide de nuevo una sola vez.
     if (e instanceof ReferenceError && !sessionStorage.getItem('ritmo-renovado')) { sessionStorage.setItem('ritmo-renovado', '1'); await Promise.all([location.pathname + location.search, ...[...document.scripts].map(x => x.src)].map(u => fetch(u, { cache: 'reload' }).catch(() => 0))); return location.reload(); }
     console.error(e); $('#main').innerHTML = empty('No se pudo abrir el almacenamiento', 'Ritmo guarda los datos en el navegador. Sal de la navegación privada, cierra otras pestañas de Ritmo y recarga.', btn('reload', 'Recargar')); }
-  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(console.error);
+  if (!self.EN_CLAUDE && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(console.error);
 });

@@ -22,7 +22,7 @@ V.ayudante = () => {
     <details><summary>Ver toda la semana</summary>${menu.data.dias.map(d => `<h3>${cap(DIAS[d.day])}</h3><ul class="meals">${d.meals.map(mealRow).join('')}</ul>`).join('')}</details>
     ${menu.data.compra.length ? `<details><summary>Lista de la compra (${menu.data.compra.length})</summary><div class="mil">${menu.data.compra.map((c, i) => `<label class="chk"><input type="checkbox" data-change="bought" data-id="${esc(menu.id)}" data-i="${i}" ${(menu.bought || []).includes(i) ? 'checked' : ''}> ${esc(c)}</label>`).join('')}</div></details>` : ''}${notes(menu)}</section>` : ''}
   ${rest.length ? `<h2 class="gh">Guardado antes</h2>${rest.slice(0, 30).map(p => `<details class="card"><summary><strong>${esc(p.kind === 'pregunta' ? p.ask : KIND[p.kind][0])}</strong>, ${short(p.date)}</summary>${p.kind === 'pregunta' ? `<p class="pre">${esc(p.data.respuesta)}</p>` : p.kind === 'entreno' ? `<p>${p.data.rutinas.map(r => esc(r.name)).join(', ')}. <a href="#gimnasio">Ver en Entrenar</a></p>` : p.data.dias.map(d => `<h3>${cap(DIAS[d.day])}</h3><ul class="meals">${d.meals.map(mealRow).join('')}</ul>`).join('')}${notes(p)}${btn('iaDel', 'Borrar', { cls: 'link', d: { id: p.id } })}</details>`).join('')}` : ''}
-  <section class="card quiet"><p>${Llave.on ? `Conectado con <strong>${MODELOS.find(m => m[0] === Llave.model)[1].split(',')[0]}</strong>. Cada petición se paga en tu cuenta de la API.` : '<strong>Funciona de dos formas.</strong> Gratis: copias la petición, la pegas en la IA que uses y traes la respuesta. O automática: conectas tu clave de Claude, que se paga aparte.'}</p>${btn('iaKey', Llave.on ? 'Cambiar conexión' : 'Conectar Claude', { cls: 'btn small' })}</section>
+  <section class="card quiet"><p>${self.EN_CLAUDE ? (Llave.on ? '<strong>Claude está dentro de esta página.</strong> Usa tu cuenta: cada petición cuenta en tu límite de uso, como un mensaje normal.' : 'Claude no está disponible ahora mismo. Recarga la página dentro de claude.ai.') : Llave.on ? `Conectado con <strong>${MODELOS.find(m => m[0] === Llave.model)[1].split(',')[0]}</strong>. Cada petición se paga en tu cuenta de la API.` : '<strong>Funciona de dos formas.</strong> Gratis: copias la petición, la pegas en la IA que uses y traes la respuesta. O automática: conectas tu clave de Claude, que se paga aparte.'}</p>${self.EN_CLAUDE ? '' : btn('iaKey', Llave.on ? 'Cambiar conexión' : 'Conectar Claude', { cls: 'btn small' })}</section>
   <p class="muted">La IA puede equivocarse. No sustituye a un médico, un fisioterapeuta ni un dietista-nutricionista. Si algo te duele o te sienta mal, para y consulta.</p>`;
 };
 const mealRow = m => `<li><b>${esc(m.name)}</b><span>${esc(m.food)}${m.min ? ` <small>${m.min}&nbsp;min</small>` : ''}</span></li>`;
@@ -36,14 +36,14 @@ function proposal(p) {
   return `<section class="card prop"><p class="tag">Propuesta de la IA · sin guardar</p><h2>${esc(p.kind === 'pregunta' ? p.ask : KIND[p.kind][0])}</h2>${x.resumen && p.kind !== 'pregunta' ? `<p>${esc(x.resumen)}</p>` : ''}${notes(p)}
   <form data-form="iaSave" data-id="${esc(p.id)}" class="form">${p.kind === 'pregunta' ? '' : '<p class="muted">Cambia lo que quieras antes de guardar.</p>'}${body}
   ${p.kind === 'entreno' && !isGym ? '<label class="chk"><input type="checkbox" name="habit"> Crear también un hábito para entrenar esos días</label>' : ''}${p.kind === 'comidas' ? '<label class="chk"><input type="checkbox" name="habit"> Crear también el hábito «Seguir mi menú»</label>' : ''}
-  <p class="err" role="alert"></p><div class="row"><button class="btn primary">${p.kind === 'entreno' ? 'Guardar rutinas' : p.kind === 'comidas' ? 'Guardar menú' : 'Guardar respuesta'}</button>${p.kind === 'pregunta' ? '' : btn('iaChange', 'Pedir cambios', { d: { id: p.id } })}${btn('iaDel', 'Descartar', { cls: 'btn danger', d: { id: p.id } })}</div>${p.cost ? `<p class="muted">Coste aproximado: ${p.cost < .01 ? 'menos de 0,01' : fmt(p.cost, 2)} $.</p>` : ''}</form></section>`;
+  <p class="err" role="alert"></p><div class="row"><button class="btn primary">${p.kind === 'entreno' ? 'Guardar rutinas' : p.kind === 'comidas' ? 'Guardar menú' : 'Guardar respuesta'}</button>${btn('iaChange', p.kind === 'pregunta' ? 'Seguir preguntando' : 'Pedir cambios', { d: { id: p.id } })}${btn('iaDel', 'Descartar', { cls: 'btn danger', d: { id: p.id } })}</div>${p.cost ? `<p class="muted">Coste aproximado: ${p.cost < .01 ? 'menos de 0,01' : fmt(p.cost, 2)} $.</p>` : ''}</form></section>`;
 }
 
 function askForm(kind, prev) {
   const p = profile(), n = (k, l, o = '', hint = '') => field(l, input(k, p[k] == null ? '' : p[k], 'inputmode="numeric" autocomplete="off" ' + o), hint), t = (k, l, ph = '', hint = '') => field(l, input(k, p[k] || '', `maxlength="200" placeholder="${ph}"`), hint);
   const meta = field('¿Qué quieres conseguir?', `<select name="meta">${opts(Object.entries(Ia.META).map(([k, v]) => [k, cap(v)]), p.meta)}</select>`), body = `<div class="three">${n('edad', 'Edad')}${n('altura', 'Altura (cm)')}${n('peso', 'Peso (kg)', '', 'Opcional')}</div>`;
-  dialog(prev ? 'Pedir cambios' : KIND[kind][0], `<form data-form="iaAsk" data-kind="${kind}" class="form" novalidate>
-  ${kind === 'pregunta' ? field('Tu pregunta', '<textarea name="ask" rows="3" maxlength="600" placeholder="¿Qué ceno si entreno tarde?"></textarea>') : prev ? field('¿Qué cambiarías?', '<textarea name="ask" rows="3" maxlength="600" placeholder="Menos días, sin pescado, más corto…"></textarea>') : ''}
+  dialog(prev && kind !== 'pregunta' ? 'Pedir cambios' : KIND[kind][0], `<form data-form="iaAsk" data-kind="${kind}" class="form" novalidate>
+  ${kind === 'pregunta' ? field(prev ? '¿Qué más quieres saber?' : 'Tu pregunta', '<textarea name="ask" rows="3" maxlength="600" placeholder="¿Qué ceno si entreno tarde?"></textarea>') : prev ? field('¿Qué cambiarías?', '<textarea name="ask" rows="3" maxlength="600" placeholder="Menos días, sin pescado, más corto…"></textarea>') : ''}
   <${prev || kind === 'pregunta' ? 'details><summary>Mis datos</summary><div class="form"' : 'div class="form"'}>${meta}${body}
   ${kind === 'comidas' ? '' : `<div class="two">${n('dias', 'Días por semana')}${n('minutos', 'Minutos por día')}</div>${field('Experiencia', `<select name="nivel">${opts([['nuevo', 'Empiezo ahora'], ['medio', 'Unos meses'], ['alto', 'Años']], p.nivel)}</select>`)}${t('material', '¿Con qué entrenas?', 'Gimnasio completo, mancuernas, nada…')}${t('molestias', '¿Alguna molestia?', 'Rodilla derecha al bajar…', 'Opcional')}`}
   ${kind === 'entreno' ? '' : `<div class="two">${t('come', '¿Cómo comes?', 'De todo, vegetariano…')}${n('comidas', 'Comidas al día')}</div>${t('alergias', 'Alergias o intolerancias', 'Frutos secos, lactosa…', 'Si no tienes, déjalo vacío.')}${t('noGusta', 'No me gusta', 'Pescado, coliflor…', 'Opcional')}`}
@@ -51,19 +51,20 @@ function askForm(kind, prev) {
   <label class="chk"><input type="checkbox" name="ctx" checked> Tener en cuenta mis objetivos, hábitos y marcas</label></${prev || kind === 'pregunta' ? 'div></details' : 'div'}>
   ${kind === 'pregunta' || prev ? '' : field('¿Algo más?', '<textarea name="ask" rows="2" maxlength="600"></textarea>', 'Opcional')}
   <details><summary>Ver lo que se envía</summary><pre id="ia-prev"></pre></details>
-  <p class="muted">${Llave.on ? 'Al pulsar «Pedir a Claude» se envía ese texto a Anthropic, la empresa de Claude.' : 'Sin clave: copias la petición, la pegas en Claude, ChatGPT u otra IA, y traes la respuesta. Esa IA verá estos datos.'}</p>
-  <p class="err" role="alert"></p><footer>${Llave.on ? '<button class="btn" value="copy">Copiar y pegar yo</button><button class="btn primary" value="send">Pedir a Claude</button>' : btn('iaKey', 'Conectar Claude') + '<button class="btn primary" value="copy">Copiar la petición</button>'}</footer></form>`, true);
+  <p class="muted">${Llave.on ? self.EN_CLAUDE ? 'Claude recibe ese texto cuando pulsas el botón. La primera vez te pedirá permiso.' : 'Al pulsar «Pedir a Claude» se envía ese texto a Anthropic, la empresa de Claude.' : 'Sin clave: copias la petición, la pegas en Claude, ChatGPT u otra IA, y traes la respuesta. Esa IA verá estos datos.'}</p>
+  <p class="err" role="alert"></p><footer>${Llave.on ? (self.EN_CLAUDE ? '' : '<button class="btn" value="copy">Copiar y pegar yo</button>') + '<button class="btn primary" value="send">Pedir a Claude</button>' : (self.EN_CLAUDE ? '' : btn('iaKey', 'Conectar Claude')) + '<button class="btn primary" value="copy">Copiar la petición</button>'}</footer></form>`, true);
   const f = $('#dlg form'); f.prev = prev || null; syncAsk(f);
 }
 function readAsk(f) {
   const kind = f.dataset.kind, E = f.elements, p = { ...profile() }, nums = ['edad', 'altura', 'peso', 'dias', 'minutos', 'comidas'];
   ['meta', 'nivel', 'material', 'molestias', 'come', 'alergias', 'noGusta'].forEach(k => { if (E[k]) p[k] = E[k].value.trim(); }); nums.forEach(k => { if (E[k]) p[k] = num(E[k].value); });
   if (E.salud) p.salud = E.salud.checked; const ask = E.ask ? E.ask.value.trim() : '';
-  return { kind, p, ask, text: Ia.message(kind, p, E.ctx.checked ? iaContext() : NO_CTX, ask, f.prev ? f.prev.data : null) };
+  return { kind, p, ask, text: Ia.message(kind, p, E.ctx.checked ? iaContext() : NO_CTX, ask, !f.prev ? null : kind === 'pregunta' ? { pregunta: f.prev.ask, respuesta: f.prev.data.respuesta, antes: f.prev.antes || [] } : f.prev.data) };
 }
 const syncAsk = f => { $('#ia-prev').textContent = readAsk(f).text; };
-async function keepProposal(kind, data, ask, source, cost, prevId) {
-  const ops = [['plans', 'put', { id: uid(), kind, status: 'nueva', source, date: TODAY, ask, data, cost: cost || null, bought: [] }]]; if (prevId && S.plans.some(x => x.id === prevId && x.status === 'nueva')) ops.push(['plans', 'del', prevId]);
+async function keepProposal(kind, data, ask, source, cost, prev) {
+  const talk = kind === 'pregunta' && prev, prevId = prev && !talk && prev.id; // en una charla se conserva lo anterior
+  const ops = [['plans', 'put', { id: uid(), ...(talk ? { antes: [...(prev.antes || []), { pregunta: prev.ask, respuesta: prev.data.respuesta }].slice(-6) } : {}), kind, status: 'nueva', source, date: TODAY, ask, data, cost: cost || null, bought: [] }]]; if (prevId && S.plans.some(x => x.id === prevId && x.status === 'nueva')) ops.push(['plans', 'del', prevId]);
   return save(...ops);
 }
 async function runIA(kind, text, p, ask, prev) {
@@ -71,7 +72,7 @@ async function runIA(kind, text, p, ask, prev) {
   try {
     const r = await llamarIA(Ia.body(kind, text, Llave.model), ctl.signal, n => { const el = $('#ia-wait'); if (el) el.textContent = `Escribiendo la propuesta… (${fmt(n, 0)} letras)`; });
     const data = Ia.parse(kind, r.text, p); ui.ia = null;
-    if (DB.name !== dbn) return; await keepProposal(kind, data, ask, 'claude', r.cost, prev && prev.id); toast('Tu propuesta está lista. Revísala antes de guardarla.');
+    if (DB.name !== dbn) return; await keepProposal(kind, data, ask, 'claude', r.cost, prev); toast('Tu propuesta está lista. Revísala antes de guardarla.');
   } catch (e) { ui.ia = null; if (e.name !== 'AbortError') { console.warn(e.message); dialog('No ha podido ser', `<p>${esc(e.message)}</p><footer>${btn('closeDialog', 'Entendido', { cls: 'btn primary' })}</footer>`); } }
   if (route() === 'ayudante') render();
 }
@@ -99,7 +100,7 @@ Object.assign(F, {
     dialog('Copia, pega y vuelve', `<form data-form="iaPaste" class="form"><p><strong>1.</strong> Copia la petición y pégala en la IA que uses.</p><textarea id="ia-req" rows="5" readonly aria-label="Petición">${esc(Ia.manual(kind, text))}</textarea>${btn('iaCopy', 'Copiar petición', { cls: 'btn primary' })}<p><strong>2.</strong> Copia toda su respuesta y pégala aquí.</p><textarea name="r" rows="5" aria-label="Respuesta de la IA" placeholder="{ … }"></textarea><p class="err" role="alert"></p><footer><button class="btn primary">Ver la propuesta</button></footer></form>`, true);
     Object.assign($('#dlg form'), { ctx: { kind, p, ask, prev } });
   },
-  async iaPaste(f, v) { const { kind, p, ask, prev } = f.ctx; if (!v.r.trim()) return 'Pega aquí la respuesta de la IA.'; let data; try { data = Ia.parse(kind, v.r, p); } catch (e) { return e.message; } if (await keepProposal(kind, data, ask, 'pegado', null, prev && prev.id)) { closeDialog(); render(true); toast('Revísala antes de guardarla.'); } },
+  async iaPaste(f, v) { const { kind, p, ask, prev } = f.ctx; if (!v.r.trim()) return 'Pega aquí la respuesta de la IA.'; let data; try { data = Ia.parse(kind, v.r, p); } catch (e) { return e.message; } if (await keepProposal(kind, data, ask, 'pegado', null, prev)) { closeDialog(); render(true); toast('Revísala antes de guardarla.'); } },
   async iaKey(f, v) {
     const key = v.key.trim(); if (!/^sk-ant-/.test(key)) return 'La clave empieza por «sk-ant-».'; $('.err', f).textContent = 'Comprobando…'; let r;
     try { r = await fetch('https://api.anthropic.com/v1/models/' + v.model, { cache: 'no-store', headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' } }); } catch (e) { return 'No hay conexión con Claude. Inténtalo otra vez.'; }

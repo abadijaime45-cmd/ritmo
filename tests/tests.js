@@ -118,6 +118,7 @@
     eq([c.includes('nueces'), c.includes('rodilla'), c.includes('Correr 5 km'), c.includes('Plancha')], [true, false, true, false]); eq([b.model, b.stream, b.output_config.format.type], ['claude-opus-5-6', true, 'json_schema']);
     const walk = s => { if (s.type === 'object') { eq(s.additionalProperties, false); eq(s.required, Object.keys(s.properties)); Object.values(s.properties).forEach(walk); } if (s.items) walk(s.items); }; Object.values(Ia.SCHEMAS).forEach(walk);
   });
+  test('IA: una charla lleva lo ya hablado', () => { const c = Ia.message('pregunta', P, { goals: [], habits: [], workouts: 0, exercises: [], lifts: [] }, '¿Y mañana?', { pregunta: 'hoy', respuesta: 'arroz' }); eq([c.includes('arroz'), c.includes('NUEVA PREGUNTA'), c.includes('CAMBIOS')], [true, true, false]); });
   test('IA: lee la respuesta aunque llegue a trozos', () => { const got = []; let r = ''; ['event: ping\nda', 'ta: {"type":"ping"}\n\ndata: {"type":"a"', '}\r\n\r\ndata: {"t'].forEach(x => { r = Ia.events(r + x, e => got.push(e.type)); }); eq(got, ['ping', 'a']); eq(r, 'data: {"t'); });
 
   globalThis.testReport = out.join('\n') + '\n\n' + (out.length - fail) + ' de ' + out.length + ' pruebas correctas';

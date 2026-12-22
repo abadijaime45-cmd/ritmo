@@ -56,7 +56,7 @@ Tu propuesta es un borrador: la persona la revisará, la cambiará y decidirá s
     return L.join('\n');
   }
   function message(kind, p, ctx, ask = '', prev = null) {
-    return PIDE[kind] + '\n\nDATOS DE LA PERSONA\n' + facts(kind, p, ctx) + (prev ? '\n\nTU PROPUESTA ANTERIOR\n' + JSON.stringify(prev) : '') + (ask ? '\n\n' + (prev ? 'CAMBIOS QUE PIDE' : kind === 'pregunta' ? 'PREGUNTA' : 'TAMBIÉN DICE') + '\n' + ask : '');
+    return PIDE[kind] + '\n\nDATOS DE LA PERSONA\n' + facts(kind, p, ctx) + (prev ? '\n\n' + (kind === 'pregunta' ? 'LO QUE YA HABÉIS HABLADO' : 'TU PROPUESTA ANTERIOR') + '\n' + JSON.stringify(prev) : '') + (ask ? '\n\n' + (kind === 'pregunta' ? (prev ? 'NUEVA PREGUNTA' : 'PREGUNTA') : prev ? 'CAMBIOS QUE PIDE' : 'TAMBIÉN DICE') + '\n' + ask : '');
   }
   const manual = (kind, text) => REGLAS + '\n\n' + text + '\n\nResponde solo con un JSON válido, sin nada antes ni después, con esta forma:\n' + FORMA[kind];
   const body = (kind, text, model) => ({ model, max_tokens: 24000, stream: true, fallbacks: 'default', system: REGLAS, output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMAS[kind] } }, messages: [{ role: 'user', content: text }] });

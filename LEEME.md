@@ -40,6 +40,12 @@ La clave se guarda sin cifrar en ese navegador y no entra en las copias ni en la
 
 La IA puede equivocarse y no sustituye a un profesional sanitario.
 
+## Versión dentro de Claude
+
+El mismo Ritmo puede vivir como artefacto privado en claude.ai. Allí Claude responde dentro de la página con la cuenta de quien la abre, sin clave, y los datos se guardan en su espacio privado (`js/claude.js`). `claude/preparar.sh` crea la entrada `claude/index.html`; se sube junto con `css/`, `js/` e `icons/icon-192.png`, y declara `sample`, `db`, `user`, `downloads` y `ui`.
+
+Los datos de esta versión y los de la página de GitHub van por separado. Para pasarlos: descarga una copia en una y ábrela en la otra.
+
 ## Copias de seguridad
 
 Descarga una de vez en cuando desde Ajustes. Si borras los datos del navegador, es la única forma de recuperarlos. La copia normal se puede leer; la cifrada necesita tu frase.
@@ -61,6 +67,7 @@ También puedes abrir `http://localhost:5178/tests/`.
 | `js/sync.js` | Sincronización cifrada |
 | `js/ia.js` | Reglas del ayudante, comprobación de respuestas y conexión con Claude |
 | `js/ayudante.js` | Pantalla del ayudante |
+| `js/claude.js` | Adaptación para la versión dentro de Claude |
 | `js/registro.js` | Bienvenida y registro de una persona nueva |
 | `js/views.js` | Resto de pantallas |
 | `js/app.js` | Acciones y arranque |
