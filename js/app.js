@@ -126,9 +126,9 @@ function workoutItem(exerciseId, sets) {
   const h = Logic.exerciseHistory(exerciseId, S.workouts), last = h.length ? h[h.length - 1].sets : [], kind = exOf(exerciseId).kind;
   return { exerciseId, pain: false, note: '', sets: Array.from({ length: sets }, (_, i) => blankSet(kind, last[Math.min(i, last.length - 1)])) };
 }
-async function startWorkout(name, routineId, items) {
+async function startWorkout(name, routineId, items, extra) {
   if (activeWorkout()) { toast('Ya tienes un entrenamiento en curso.'); return; }
-  if (await put('workouts', { id: uid(), date: TODAY, name, routineId, status: 'active', startedAt: Date.now(), minutes: 0, energy: null, note: '', items })) { closeDialog(); ui.gymTab = 'entrenar'; if (route() === 'gimnasio') render(true); else location.hash = 'gimnasio'; }
+  if (await put('workouts', { id: uid(), date: TODAY, name, routineId, status: 'active', startedAt: Date.now(), minutes: 0, energy: null, note: '', items, ...extra })) { closeDialog(); ui.gymTab = 'entrenar'; if (route() === 'gimnasio') render(true); else location.hash = 'gimnasio'; }
 }
 const newHabit = () => ({ id: uid(), icon: '⭐', name: '', type: 'check', unit: '', step: 1, categoryId: (S.categories[0] || {}).id, moment: '', items: [], reminder: '', startDate: TODAY, archivedAt: null, pauses: [], order: S.habits.length, config: [{ from: TODAY, freq: { kind: 'daily' }, goals: { min: null, target: 1, ideal: null } }] });
 const newGoal = () => ({ id: uid(), title: '', why: '', horizon: 'quarter', startDate: TODAY, dueDate: D.add(TODAY, 90), priority: 2, difficulty: 2, status: 'active', mode: 'milestones', milestones: [], habitIds: [], initial: 0, current: 0, target: '', unit: '', sumHabitId: '' });
@@ -173,7 +173,10 @@ const A = {
   startAny() { if (activeWorkout()) { ui.gymTab = 'entrenar'; location.hash = 'gimnasio'; return; } const r = S.routines.find(x => x.days.includes(D.dow(TODAY))); ui.gymTab = 'entrenar'; location.hash = 'gimnasio'; if (r) toast('Hoy toca ' + r.name + '.'); },
   startFree: () => startWorkout('Entrenamiento libre', null, []),
   startRoutine(d) { const r = S.routines.find(x => x.id === d.id); return startWorkout(r.name, r.id, r.items.map(i => workoutItem(i.exerciseId, i.sets))); },
-  newRoutine: () => routineForm({ id: uid(), name: '', days: [], rest: 90, items: [] }), editRoutine: d => routineForm(S.routines.find(r => r.id === d.id)),
+  newRoutine: () => routineForm({ id: uid(), name: '', days: [], rest: 90, items: [] }), editRoutine: d => routineForm(S.routines.find(r => r.id === d.id)), addToRoutine: d => routineForm(S.routines.find(r => r.id === d.id), true),
+  rtAdd() { $('#rts').insertAdjacentHTML('beforeend', routineRow()); $('#rts .rt:last-child [name=ex]').focus(); }, rtDel(d) { $('#rt-' + d.k).remove(); },
+  asRoutine(d) { const w = S.workouts.find(x => x.id === d.id), seen = new Set(); routineForm({ id: uid(), name: w.routineId ? '' : w.name === 'Entrenamiento libre' ? '' : w.name, days: [], rest: 90, items: w.items.filter(i => !seen.has(i.exerciseId) && seen.add(i.exerciseId)).map(i => ({ exerciseId: i.exerciseId, sets: i.sets.length || 1 })) }); },
+  logPast() { if (activeWorkout()) return toast('Termina antes el entrenamiento en curso.'); pastForm(); },
   async deleteRoutine(d) { if (await confirmBox('Eliminar rutina', 'Los entrenamientos ya hechos se conservan.', 'Eliminar')) { await del('routines', d.id); render(); } },
   newExercise: () => exerciseForm({ id: uid(), name: '', kind: 'strength' }), editExercise: d => exerciseForm(exOf(d.id)), exerciseInfo: d => exerciseInfo(exOf(d.id)),
   async deleteExercise(d) { await del('exercises', d.id); closeDialog(); render(); },
@@ -183,16 +186,17 @@ const A = {
   async discardWorkout() { if (await confirmBox('Descartar entrenamiento', 'Se perderá lo registrado en esta sesión.', 'Descartar')) { ui.timer = null; await del('workouts', activeWorkout().id); render(true); } },
   finishWorkout() {
     const w = activeWorkout(), n = w.items.reduce((t, i) => t + i.sets.filter(s => s.done).length, 0); if (!n) return toast('Marca al menos una serie como hecha, o descarta la sesión.');
-    dialog('Terminar entrenamiento', `<form data-form="finish" class="form"><p>${plural(n, 'serie hecha', 'series hechas')}, ${fmt(Logic.workoutVolume(w), 0)} kg de volumen. Las series sin marcar no se guardan.</p><div class="two">${field('Fecha', `<input type="date" name="date" value="${w.date}" max="${TODAY}" required>`)}${field('Duración en minutos', input('minutes', w.minutes || Math.min(240, Math.max(1, Math.round((Date.now() - w.startedAt) / 60000))), 'inputmode="numeric"'))}</div>${field('Energía', `<select name="energy">${opts([['', 'Sin anotar'], ...MOODS.map((m, i) => [i + 1, m])], w.energy)}</select>`)}${field('Nota', `<textarea name="note" rows="2" maxlength="500">${esc(w.note)}</textarea>`)}<p class="err" role="alert"></p><footer>${btn('closeDialog', 'Seguir entrenando')}<button class="btn primary">Guardar entrenamiento</button></footer></form>`);
+    dialog('Terminar entrenamiento', `<form data-form="finish" class="form"><p>${plural(n, 'serie hecha', 'series hechas')}, ${fmt(Logic.workoutVolume(w), 0)} kg de volumen. Las series sin marcar no se guardan.</p><div class="two">${field('Fecha', `<input type="date" name="date" value="${w.date}" max="${TODAY}" required>`)}${field('Duración en minutos', input('minutes', w.minutes || (w.past ? '' : Math.min(240, Math.max(1, Math.round((Date.now() - w.startedAt) / 60000)))), 'inputmode="numeric"'))}</div>${field('Energía', `<select name="energy">${opts([['', 'Sin anotar'], ...MOODS.map((m, i) => [i + 1, m])], w.energy)}</select>`)}${field('Nota', `<textarea name="note" rows="2" maxlength="500">${esc(w.note)}</textarea>`)}<p class="err" role="alert"></p><footer>${btn('closeDialog', 'Seguir entrenando')}<button class="btn primary">Guardar entrenamiento</button></footer></form>`);
   },
   async exAdd() { const id = $('#addEx').value; if (!id) return; await liveSave(w => w.items.push(workoutItem(id, 3))); render(); },
+  exNew() { exerciseForm({ id: uid(), name: '', kind: 'strength' }); $('#dlg form').live = true; },
   async exRemove(d) { const it = activeWorkout().items[d.i]; if (it.sets.some(s => s.done) && !await confirmBox('Quitar ejercicio', 'Se perderán las series ya marcadas.', 'Quitar')) return; await liveSave(w => w.items.splice(d.i, 1)); render(); },
   async setAdd(d) { await liveSave(w => { const it = w.items[d.i]; it.sets.push(blankSet(exOf(it.exerciseId).kind, it.sets[it.sets.length - 1])); }); render(); },
   async setRemove(d) { const old = structuredClone(activeWorkout()); await liveSave(w => w.items[d.i].sets.splice(d.j, 1)); render(); toast('Serie eliminada.', async () => { await put('workouts', old); render(); }); },
   async setDone(d) {
     const w = activeWorkout(), it = w.items[d.i], s = it.sets[d.j], k = exOf(it.exerciseId).kind;
     if (!s.done && !(k === 'strength' ? s.reps > 0 : k === 'time' ? s.seconds > 0 : s.minutes > 0 || s.km > 0)) return toast(k === 'strength' ? 'Escribe las repeticiones primero.' : 'Escribe cuánto hiciste primero.');
-    if (!s.done) { try { audio = audio || new AudioContext(); audio.resume(); } catch (e) { /* sin sonido */ } const r = S.routines.find(x => x.id === w.routineId); ui.timer = Date.now() + ((r && r.rest) || 90) * 1000; tickTimer(); }
+    if (!s.done && !w.past) { try { audio = audio || new AudioContext(); audio.resume(); } catch (e) { /* sin sonido */ } const r = S.routines.find(x => x.id === w.routineId); ui.timer = Date.now() + ((r && r.rest) || 90) * 1000; tickTimer(); }
     await liveSave(x => { const q = x.items[d.i].sets[d.j]; q.done = !q.done; }); render();
   },
   rest(d) { if (ui.timer) { ui.timer += Number(d.n) * 1000; tickTimer(); } }, restStop() { ui.timer = null; tickTimer(); },
@@ -281,11 +285,28 @@ const F = {
     if (await put('goals', { ...b, title: v.title.trim(), why: v.why.trim(), horizon: v.horizon, priority: Number(v.priority), difficulty: Number(v.difficulty), startDate: v.startDate, dueDate: v.dueDate, mode, milestones, habitIds, target, initial, current: isNew || b.mode !== 'metric' ? initial : b.current, unit: v.unit.trim(), sumHabitId: v.sumHabitId || '' })) { closeDialog(); render(); }
   },
   async goalValue(f, v) { const n = num(v.current); if (n === null) return 'Escribe un número.'; await put('goals', { ...S.goals.find(g => g.id === f.dataset.id), current: n }); closeDialog(); render(); },
-  async routine(f, v) { const id = f.dataset.id, chosen = [...f.querySelectorAll('[name=ex]:checked')].map(x => x.value), old = (S.routines.find(r => r.id === id) || { items: [] }).items.map(i => i.exerciseId); if (!v.name.trim()) return 'Ponle un nombre a la rutina.'; if (!chosen.length) return 'Elige al menos un ejercicio.';
-    chosen.sort((a, b) => (old.indexOf(a) + 1 || 99) - (old.indexOf(b) + 1 || 99));
-    await put('routines', { id, name: v.name.trim(), days: [...f.querySelectorAll('[name=day]:checked')].map(x => Number(x.value)), rest: Math.min(900, Math.max(10, num(v.rest) || 90)), items: chosen.map(exerciseId => ({ ...(S.routines.find(r => r.id === id) || { items: [] }).items.find(i => i.exerciseId === exerciseId), exerciseId, sets: Math.min(20, Math.max(1, Math.round(num(v['sets-' + exerciseId]) || 3))) })) }); closeDialog(); render(); },
-  async exercise(f, v) { const lo = Math.round(num(v.repMin) || 0), hi = Math.round(num(v.repMax) || 0); if (!v.name.trim()) return 'Ponle un nombre.'; if (lo < 1 || hi < lo) return 'Revisa el rango de repeticiones.'; await put('exercises', { id: f.dataset.id, name: v.name.trim(), kind: f.elements.kind.value, repMin: lo, repMax: hi, increment: num(v.increment) || 2.5 }); closeDialog(); render(); },
-  async finish(f, v) { if (!D.isKey(v.date) || v.date > TODAY) return 'Elige una fecha que no sea futura.'; const m = num(v.minutes); if (!m || m > 1440) return 'Revisa la duración.'; const ok = await liveSave(w => { Object.assign(w, { status: 'done', date: v.date, minutes: Math.round(m), energy: Number(v.energy) || null, note: v.note.trim() }); w.items.forEach(i => { i.sets = i.sets.filter(s => s.done); }); w.items = w.items.filter(i => i.sets.length); });
+  async routine(f, v) {
+    if (!v.name.trim()) return 'Ponle un nombre a la rutina.';
+    const id = f.dataset.id, old = (S.routines.find(r => r.id === id) || { items: [] }).items, items = [], ops = [];
+    for (const row of f.querySelectorAll('.rt')) {
+      const g = n => $(`[name=${n}]`, row).value.trim(), name = g('ex'); if (!name) continue;
+      const kind = g('kind'), sets = Math.round(num(g('sets')) || 0), m = g('reps').match(/^(\d+)\s*(?:[-–a]+\s*(\d+))?$/), lo = m && Number(m[1]), hi = m && Number(m[2] || m[1]);
+      if (sets < 1 || sets > 20) return `Revisa las series de ${name}: entre 1 y 20.`; if (g('reps') && (!m || lo < 1 || hi < lo)) return `Revisa ${kind === 'strength' ? 'las repeticiones' : 'los ' + MEDIDA[kind][0].toLowerCase()} de ${name}. Por ejemplo, ${MEDIDA[kind][1]}.`;
+      let ex = findEx(name) || (ops.find(o => Ia.plain(o[2].name) === Ia.plain(name)) || [])[2];
+      if (!ex) { const st = kind === 'strength'; ex = { id: uid(), name, kind, repMin: st ? lo || 8 : null, repMax: st ? hi || 12 : null, increment: st ? 2.5 : null }; ops.push(['exercises', 'put', ex]); }
+      if (items.some(i => i.exerciseId === ex.id)) return name + ' está dos veces. Deja solo una.';
+      items.push({ ...old.find(i => i.exerciseId === ex.id), exerciseId: ex.id, sets, reps: m ? (lo === hi ? lo : lo + '-' + hi) + MEDIDA[ex.kind][2] : '' });
+    }
+    if (!items.length) return 'Añade al menos un ejercicio.';
+    if (!await save(...ops, ['routines', 'put', { id, name: v.name.trim(), days: [...f.querySelectorAll('[name=day]:checked')].map(x => Number(x.value)), rest: Math.min(900, Math.max(10, num(v.rest) || 90)), items }])) return;
+    ui.gymTab = 'entrenar'; closeDialog(); render(); toast('Rutina guardada.');
+  },
+  async past(f, v) {
+    if (!D.isKey(v.date) || v.date > TODAY) return 'Elige una fecha que no sea futura.'; const r = S.routines.find(x => x.id === v.routine);
+    await startWorkout(r ? r.name : 'Entrenamiento libre', r ? r.id : null, r ? r.items.map(i => workoutItem(i.exerciseId, i.sets)) : [], { date: v.date, past: true });
+  },
+  async exercise(f, v) { const lo = Math.round(num(v.repMin) || 0), hi = Math.round(num(v.repMax) || 0); if (!v.name.trim()) return 'Ponle un nombre.'; if (lo < 1 || hi < lo) return 'Revisa el rango de repeticiones.'; await put('exercises', { id: f.dataset.id, name: v.name.trim(), kind: f.elements.kind.value, repMin: lo, repMax: hi, increment: num(v.increment) || 2.5 }); if (f.live && activeWorkout()) await liveSave(w => w.items.push(workoutItem(f.dataset.id, 3))); closeDialog(); render(); },
+  async finish(f, v) { if (!D.isKey(v.date) || v.date > TODAY) return 'Elige una fecha que no sea futura.'; const m = num(v.minutes); if (!m || m > 1440) return 'Revisa la duración.'; const ok = await liveSave(w => { delete w.past; Object.assign(w, { status: 'done', date: v.date, minutes: Math.round(m), energy: Number(v.energy) || null, note: v.note.trim() }); w.items.forEach(i => { i.sets = i.sets.filter(s => s.done); }); w.items = w.items.filter(i => i.sets.length); });
     if (!ok) return; ui.timer = null; const last = doneWorkouts().find(w => w.date === v.date); const pr = last ? last.items.filter(i => { const e = exOf(i.exerciseId), k = Logic.recordFields[e.kind][0], h = Logic.exerciseHistory(e.id, S.workouts), me = h.find(x => x.workoutId === last.id); return h.length > 1 && me && me[k] > 0 && h.every(x => x === me || x[k] < me[k]); }).map(i => exName(i.exerciseId)) : [];
     closeDialog(); ui.gymTab = 'historial'; render(true); toast(pr.length ? 'Récord personal en ' + pr.join(', ') + '.' : 'Entrenamiento guardado.'); },
   async categories(f, v) { const ops = S.categories.filter(c => (v['c-' + c.id] || '').trim() && v['c-' + c.id].trim() !== c.name).map(c => ['categories', 'put', { ...c, name: v['c-' + c.id].trim() }]); if (v.new.trim()) ops.push(['categories', 'put', { id: uid(), name: v.new.trim(), color: S.categories.length < 8 ? [1, 2, 3, 4, 5, 6, 7, 8].find(n => !S.categories.some(c => c.color === n)) || 0 : 0 }]); if (ops.length) await save(...ops); closeDialog(); render(); },
@@ -311,7 +332,7 @@ document.addEventListener('submit', async e => {
   try { const msg = await F[f.dataset.form](f, Object.fromEntries(new FormData(f)), e.submitter && e.submitter.value); const el = $('.err', f); if (el) { el.textContent = msg || ''; if (msg) el.scrollIntoView({ block: 'nearest' }); } }
   catch (x) { console.error(x); toast('Algo falló y no se guardó.', null, true); } finally { f.busy = false; }
 });
-document.addEventListener('input', e => { const f = e.target.form, k = f && f.dataset.form; if (k === 'habit') syncHabitForm(f, e.target.name); else if (k === 'iaAsk') syncAsk(f); });
+document.addEventListener('input', e => { const f = e.target.form, k = f && f.dataset.form; if (k === 'habit') syncHabitForm(f, e.target.name); else if (k === 'routine') syncRoutine(e.target.closest('.rt'), e.target.name); else if (k === 'iaAsk') syncAsk(f); });
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset, f = t.closest('form');
   if (f && ['habit', 'iaAsk'].includes(f.dataset.form)) return; // ya se atiende en «input»
