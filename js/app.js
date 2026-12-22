@@ -31,14 +31,14 @@ const setSettings = o => put('settings', { ...settings(), ...o });
 const route = () => { const r = location.hash.slice(1); return V[r] ? r : 'hoy'; };
 function render(top) {
   const r = route(), el = $('#main'), a = document.activeElement, key = a && el.contains(a) ? (a.id ? '#' + CSS.escape(a.id) : a.dataset.act ? [...Object.entries(a.dataset)].map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : '') : '';
-  CHARTS = [];
-  try { el.innerHTML = V[r](); } catch (e) { console.error(e); el.innerHTML = empty('Esta pantalla no se pudo mostrar', 'Tus datos siguen guardados. Recarga la página; si se repite, descarga una copia desde Ajustes.', btn('reload', 'Recargar')); }
+  const reg = needsReg(); document.body.classList.toggle('reg', reg); CHARTS = [];
+  try { el.innerHTML = reg ? regView() : V[r](); } catch (e) { console.error(e); el.innerHTML = empty('Esta pantalla no se pudo mostrar', 'Tus datos siguen guardados. Recarga la página; si se repite, descarga una copia desde Ajustes.', btn('reload', 'Recargar')); }
   drawCharts();
   const cur = MAIN.includes(r) ? r : 'mas', bot = NAV.filter(n => n[0] !== 'logros' || settings().gamify), link = ([id, t], c = '') => `<a href="#${id}" class="${c}" ${id === r || (id === 'mas' && cur === 'mas') ? 'aria-current="page"' : ''}>${icon(id)}<span>${t}</span></a>`;
   $('#nav').innerHTML = '<div class="brand">Ritmo</div>' + bot.filter(n => MAIN.includes(n[0])).map(n => link(n)).join('') + '<p class="sep only-d">Más</p>' + bot.filter(n => !MAIN.includes(n[0])).map(n => link(n, 'only-d minor')).join('') + link(['mas', 'Más'], 'only-m');
   const bad = !isDemo() && Sync.error && Sync.error.kind !== 'offline', old = !isDemo() && !Sync.on && S.entries.length > 20 && (!settings().lastBackup || D.diff(settings().lastBackup, TODAY) > 30);
   $('#banner').innerHTML = isDemo() ? `<span><strong>Datos de demostración.</strong> Son inventados y están separados de los tuyos.</span> ${btn('demoOff', 'Salir', { cls: 'btn small' })}` : bad ? `<span>Sincronización detenida. ${esc(Sync.error.msg)}</span> <a class="btn small" href="#ajustes">Revisar</a>` : old ? `<span>Hace tiempo que no guardas una copia de seguridad.</span> ${btn('export', 'Descargar copia', { cls: 'btn small' })}` : '';
-  document.title = (NAV.find(n => n[0] === r) || ['', 'Más'])[1] + ' · Ritmo';
+  document.title = reg ? 'Te damos la bienvenida · Ritmo' : (NAV.find(n => n[0] === r) || ['', 'Más'])[1] + ' · Ritmo';
   if (top) { scrollTo(0, 0); el.focus({ preventScroll: true }); } else if (key) { const f = el.querySelector(key); if (f) f.focus({ preventScroll: true }); }
 }
 const theme = () => { const t = settings().theme; if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
@@ -236,7 +236,7 @@ const A = {
     <p class="err" role="alert"></p><footer>${btn('closeDialog', 'Cancelar')}<button class="btn primary">Conectar</button></footer></form>`, true); },
   async syncNow() { await Sync.now(); render(); toast(Sync.error ? Sync.error.msg : 'Sincronizado.', null, !!Sync.error); },
   async syncOff() { if (await confirmBox('Desconectar este dispositivo', 'Tus datos se quedan aquí y también en GitHub. Dejarán de actualizarse entre sí.', 'Desconectar')) { await Sync.disconnect(); render(); } },
-  async demoOn() { await DB.open('ritmo-demo'); await DB.replaceAll(demoData(TODAY)); localStorage.setItem('ritmo-demo', '1'); await reload(); ui.timer = null; ui.date = null; if (route() === 'hoy') render(true); else location.hash = 'hoy'; },
+  async demoOn() { await DB.open('ritmo-demo'); await DB.replaceAll(demoData(TODAY)); await reload(); ui.timer = null; ui.date = null; if (route() === 'hoy') render(true); else location.hash = 'hoy'; },
   async demoOff() { localStorage.removeItem('ritmo-demo'); await DB.destroy('ritmo-demo'); await DB.open('ritmo'); await reload(); Sync.now(); ui.timer = null; ui.date = null; ui.fHabit = ui.fGoal = ui.fCat = ''; if (route() === 'hoy') render(true); else location.hash = 'hoy'; },
   async wipe() {
     if (!await confirmBox('Eliminar todos los datos', 'Se borrarán hábitos, registros, objetivos, entrenamientos, notas y copias automáticas de este navegador. No se puede deshacer.' + (Sync.on ? ' Este dispositivo se desconectará; para borrar también lo sincronizado, elimina el repositorio en GitHub y repite esto en tus otros dispositivos.' : '') + ' Descarga antes una copia si dudas.', 'Eliminar todo')) return;
@@ -341,7 +341,8 @@ function minute() {
 document.addEventListener('DOMContentLoaded', async function boot() {
   await Llave.start().catch(console.error);
   try {
-    await DB.open(localStorage.getItem('ritmo-demo') ? 'ritmo-demo' : 'ritmo'); await reload(); render();
+    localStorage.removeItem('ritmo-demo'); await DB.open('ritmo'); // el ejemplo no sobrevive a una recarga: siempre se empieza por lo tuyo
+    await reload(); render();
     setInterval(() => { tickTimer(); refreshIfStale(); }, 250); Sync.start().catch(console.error); setInterval(() => { if (!document.hidden) Sync.now(); }, 300000); addEventListener('online', () => Sync.now()); setInterval(minute, 30000); minute(); document.addEventListener('visibilitychange', () => { if (!document.hidden) minute(); Sync.now(); });
     snapshot(TODAY).catch(console.error);
   } catch (e) { console.error(e); $('#main').innerHTML = empty('No se pudo abrir el almacenamiento', 'Ritmo guarda los datos en el navegador. Sal de la navegación privada, cierra otras pestañas de Ritmo y recarga.', btn('reload', 'Recargar')); }

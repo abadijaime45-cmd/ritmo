@@ -10,6 +10,10 @@ Haz doble clic en **Abrir Ritmo.command**. Se abre en `http://localhost:5178/`.
 - Usa siempre el mismo navegador: cada uno guarda sus propios datos.
 - Para tenerla como app: en Safari, Archivo → Añadir al Dock; en Chrome, el icono de instalar de la barra de direcciones. En Safari conviene hacerlo, porque puede borrar los datos de webs que no visitas durante días.
 
+## Primer uso
+
+La primera vez, Ritmo te pide tu nombre, tu meta y tus primeros hábitos. Después entra directamente. No hay correo ni contraseña: el registro está en ese navegador, y se lleva a otro dispositivo con la sincronización o una copia.
+
 ## Usarla en el móvil
 
 Abre la dirección HTTPS donde esté publicada y añádela a la pantalla de inicio (en iPhone: Compartir → Añadir a pantalla de inicio). En iPhone, conéctala **desde el icono ya instalado**: Safari y la app instalada guardan datos por separado.
@@ -57,6 +61,7 @@ También puedes abrir `http://localhost:5178/tests/`.
 | `js/sync.js` | Sincronización cifrada |
 | `js/ia.js` | Reglas del ayudante, comprobación de respuestas y conexión con Claude |
 | `js/ayudante.js` | Pantalla del ayudante |
+| `js/registro.js` | Bienvenida y registro de una persona nueva |
 | `js/views.js` | Resto de pantallas |
 | `js/app.js` | Acciones y arranque |
 | `js/ui.js` | Utilidades y gráficas |
