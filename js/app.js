@@ -34,8 +34,8 @@ function render(top) {
   CHARTS = [];
   try { el.innerHTML = V[r](); } catch (e) { console.error(e); el.innerHTML = empty('Esta pantalla no se pudo mostrar', 'Tus datos siguen guardados. Recarga la página; si se repite, descarga una copia desde Ajustes.', btn('reload', 'Recargar')); }
   drawCharts();
-  const cur = MAIN.includes(r) ? r : 'mas', link = ([id, t], c = '') => `<a href="#${id}" class="${c}" ${id === r || (id === 'mas' && cur === 'mas') ? 'aria-current="page"' : ''}>${icon(id)}<span>${t}</span></a>`;
-  $('#nav').innerHTML = '<div class="brand">Ritmo</div>' + NAV.filter(n => n[0] !== 'logros' || settings().gamify).map(n => link(n, MAIN.includes(n[0]) ? '' : 'only-d')).join('') + link(['mas', 'Más'], 'only-m');
+  const cur = MAIN.includes(r) ? r : 'mas', bot = NAV.filter(n => n[0] !== 'logros' || settings().gamify), link = ([id, t], c = '') => `<a href="#${id}" class="${c}" ${id === r || (id === 'mas' && cur === 'mas') ? 'aria-current="page"' : ''}>${icon(id)}<span>${t}</span></a>`;
+  $('#nav').innerHTML = '<div class="brand">Ritmo</div>' + bot.filter(n => MAIN.includes(n[0])).map(n => link(n)).join('') + '<p class="sep only-d">Más</p>' + bot.filter(n => !MAIN.includes(n[0])).map(n => link(n, 'only-d minor')).join('') + link(['mas', 'Más'], 'only-m');
   const bad = !isDemo() && Sync.error && Sync.error.kind !== 'offline', old = !isDemo() && !Sync.on && S.entries.length > 20 && (!settings().lastBackup || D.diff(settings().lastBackup, TODAY) > 30);
   $('#banner').innerHTML = isDemo() ? `<span><strong>Datos de demostración.</strong> Son inventados y están separados de los tuyos.</span> ${btn('demoOff', 'Salir', { cls: 'btn small' })}` : bad ? `<span>Sincronización detenida. ${esc(Sync.error.msg)}</span> <a class="btn small" href="#ajustes">Revisar</a>` : old ? `<span>Hace tiempo que no guardas una copia de seguridad.</span> ${btn('export', 'Descargar copia', { cls: 'btn small' })}` : '';
   document.title = (NAV.find(n => n[0] === r) || ['', 'Más'])[1] + ' · Ritmo';
@@ -44,16 +44,18 @@ function render(top) {
 const theme = () => { const t = settings().theme; if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
 
 /* ---------- Registros ---------- */
+// En un total semanal, «hecho» es llegar a la suma de la semana, no apuntar algo un día.
+const fulfilled = (h, date) => { const p = Logic.periodProgress(h, IDX, date, TODAY); return p && p.sum ? p.done >= p.quota : Logic.isDone(h, date, IDX); };
 async function setEntry(h, date, patch, silent) {
   const id = Logic.entryId(h.id, date), prev = S.entries.find(e => e.id === id), e = { id, habitId: h.id, date, value: 0, ...prev, ...patch, updatedAt: Date.now() };
   delete e.auto; if (e.rest) { e.value = 0; e.items = []; }
   const blank = !(e.value > 0) && !e.note && !e.rest;
   if (blank && !prev) return true;
-  const was = Logic.isDone(h, date, IDX), lv = Logic.levelInfo(Logic.xpTotal(S.habits, IDX)).level;
+  const was = fulfilled(h, date), lv = Logic.levelInfo(Logic.xpTotal(S.habits, IDX)).level;
   if (!await (blank ? del('entries', id) : put('entries', e))) return false;
   render();
   const undo = async () => { await (prev ? put('entries', prev) : del('entries', id)); render(); };
-  const now = Logic.isDone(h, date, IDX), up = settings().gamify && Logic.levelInfo(Logic.xpTotal(S.habits, IDX)).level;
+  const now = fulfilled(h, date), up = settings().gamify && Logic.levelInfo(Logic.xpTotal(S.habits, IDX)).level;
   if (up > lv) toast('Has llegado al nivel ' + up + '.', undo);
   else if (now && !was) { const k = Logic.streak(h, IDX, TODAY); toast(k.current > 1 && k.current === k.best && k.current % 5 === 0 ? `«${h.name}»: tu mejor racha, ${streakText(k.current, k.unit)}.` : `«${h.name}» hecho.`, undo); }
   else if (!silent && was && !now) toast(`«${h.name}» desmarcado.`, undo);
@@ -95,7 +97,7 @@ async function reload() {
 }
 function aiText(notes) {
   const a = D.add(TODAY, -27), L = ['Actúa como apoyo para revisar mis hábitos. Usa solo estos datos, no inventes nada, no des consejos médicos, separa hechos de suposiciones y explica cada sugerencia. Propón como mucho tres cambios pequeños y pregúntame antes de darlos por buenos.', '', `HECHOS REGISTRADOS (${a} a ${TODAY})`];
-  activeHabits().forEach(h => { const c = Logic.compliance([h], IDX, a, TODAY, TODAY), g = cfg(h).goals, k = Logic.streak(h, IDX, TODAY); L.push(`- ${h.name}: ${freqText(cfg(h).freq).toLowerCase()}, meta ${g.target} ${h.unit || ''}${g.min ? ' (mínimo ' + g.min + ')' : ''}. Cumplido ${c.done} de ${c.expected}. Racha ${streakText(k.current, k.unit)}.`); });
+  activeHabits().forEach(h => { const c = Logic.compliance([h], IDX, a, TODAY, TODAY), g = cfg(h).goals, k = Logic.streak(h, IDX, TODAY); L.push(`- ${h.name}: ${planText(h)}${g.min ? ' (mínimo ' + g.min + ')' : ''}. Cumplido ${c.done} de ${c.expected}. Racha ${streakText(k.current, k.unit)}.`); });
   const gs = S.goals.filter(g => g.status === 'active'); if (gs.length) L.push('', 'OBJETIVOS'); gs.forEach(g => { const x = Logic.goalDiagnosis(g, IDX, S.habits, TODAY); L.push(`- ${g.title}: avance ${pct(x.progress)}, tiempo transcurrido ${pct(x.elapsed)}, vence ${g.dueDate}.`); });
   const ws = doneWorkouts().filter(w => w.date >= a); if (ws.length) L.push('', `ENTRENAMIENTOS: ${ws.length}`);
   const ins = Logic.insights(S, IDX, TODAY).filter(i => notes || !i.id.startsWith('mood')); if (ins.length) L.push('', 'PATRONES ESTADÍSTICOS (correlación no es causa)'); ins.forEach(i => L.push(`- ${i.title}. ${i.why}`));
@@ -135,13 +137,17 @@ const A = {
   openDay(d) { ui.date = d.date === TODAY ? null : d.date; location.hash = 'hoy'; if (route() === 'hoy') render(true); },
   async toggle(d) { const h = habit(d.id), date = ui.date || TODAY, e = IDX.get(Logic.entryId(h.id, date)); if (e && e.auto) return toast('Se cumple por el entrenamiento registrado ese día.'); await setEntry(h, date, Logic.isDone(h, date, IDX) ? { value: 0, rest: false } : { value: Logic.configAt(h, date).goals.target, rest: false }); },
   async step(d) { const h = habit(d.id), date = ui.date || TODAY, e = S.entries.find(x => x.id === Logic.entryId(h.id, date)), v = Math.round(((e && e.value || 0) + Number(d.n) * (h.step || 1)) * 100) / 100; await setEntry(h, date, { value: Math.max(0, h.type === 'percent' ? Math.min(100, v) : v), rest: false }, true); },
+  async rate(d) { const h = habit(d.id), date = ui.date || TODAY, e = S.entries.find(x => x.id === Logic.entryId(h.id, date)), v = Number(d.v); await setEntry(h, date, { value: e && e.value === v ? 0 : v, rest: false }, true); },
+  bump(d) { const f = $('#dlg form'), i = f.elements[d.name], by = Number(d.by) * (d.name === 'target' && f.elements.type.value !== 'rating' && f.elements.type.value !== 'list' ? (num(f.elements.step.value) || 1) / Math.abs(Number(d.by)) : 1); i.value = String(Math.max(0, Math.round(((num(i.value) || 0) + by) * 100) / 100)).replace('.', ','); syncHabitForm(f); },
+  habTab(d) { ui.habTab = d.v; render(); }, cat(d) { ui.cat = d.v; render(); }, order() { ui.order = !ui.order; render(); }, archived() { ui.hState = ui.hState === 'archived' ? 'active' : 'archived'; ui.order = false; render(); },
+  design: d => habitForm(habitFromTemplate(TEMPLATES[d.i], uid(), TODAY, S.habits.length)),
   async item(d) { const h = habit(d.id), date = ui.date || TODAY, e = S.entries.find(x => x.id === Logic.entryId(h.id, date)), cur = e && e.items || [], items = cur.includes(d.item) ? cur.filter(i => i !== d.item) : cur.concat(d.item); await setEntry(h, date, { items, value: items.length, rest: false }, true); },
   entry(d) { const date = d.date || ui.date || TODAY; entryDialog(habit(d.id), date); },
   async mood(d) { const j = S.journal.find(x => x.id === d.date) || { id: d.date, date: d.date, text: '' }, v = Number(d.v); await put('journal', { ...j, [d.k]: j[d.k] === v ? null : v }); render(); },
   writeDay: d => dayDialog(d.date), review: d => reviewDialog(d.type, d.date),
 
   newHabit: () => habitForm(newHabit()), editHabit: d => habitForm(habit(d.id)), habitInfo: d => habitInfo(habit(d.id)),
-  async move(d) { const l = activeHabits(), i = l.findIndex(h => h.id === d.id), j = i + Number(d.n); if (i < 0 || j < 0 || j >= l.length) return; l.splice(j, 0, l.splice(i, 1)[0]); await save(...l.map((h, n) => ['habits', 'put', { ...h, order: n }])); render(); },
+  async move(d) { const l = sorted(S.habits).filter(h => (ui.hState === 'archived') === !!h.archivedAt), i = l.findIndex(h => h.id === d.id), j = i + Number(d.n); if (i < 0 || j < 0 || j >= l.length) return; l.splice(j, 0, l.splice(i, 1)[0]); await save(...l.map((h, n) => ['habits', 'put', { ...h, order: n }])); render(); },
   async pause(d) { const h = habit(d.id), open = h.pauses.some(p => !p.to); await put('habits', { ...h, pauses: open ? h.pauses.map(p => p.to ? p : { ...p, to: TODAY }).filter(p => p.to > p.from) : h.pauses.concat({ from: TODAY, to: null }) }); closeDialog(); render(); toast(open ? 'Hábito reanudado.' : 'En pausa: no contará hasta que lo reanudes.'); },
   async archive(d) { const h = habit(d.id); await put('habits', { ...h, archivedAt: TODAY }); closeDialog(); render(); toast('Archivado. Su historial se conserva.', async () => { await put('habits', h); render(); }); },
   async unarchive(d) { const h = habit(d.id), pauses = h.archivedAt < TODAY ? h.pauses.map(p => p.to ? p : { ...p, to: h.archivedAt }).concat({ from: h.archivedAt, to: TODAY }) : h.pauses; await put('habits', { ...h, archivedAt: null, pauses }); closeDialog(); render(); },
@@ -234,33 +240,28 @@ const A = {
   async demoOff() { localStorage.removeItem('ritmo-demo'); await DB.destroy('ritmo-demo'); await DB.open('ritmo'); await reload(); Sync.now(); ui.timer = null; ui.date = null; ui.fHabit = ui.fGoal = ui.fCat = ''; if (route() === 'hoy') render(true); else location.hash = 'hoy'; },
   async wipe() {
     if (!await confirmBox('Eliminar todos los datos', 'Se borrarán hábitos, registros, objetivos, entrenamientos, notas y copias automáticas de este navegador. No se puede deshacer.' + (Sync.on ? ' Este dispositivo se desconectará; para borrar también lo sincronizado, elimina el repositorio en GitHub y repite esto en tus otros dispositivos.' : '') + ' Descarga antes una copia si dudas.', 'Eliminar todo')) return;
-    await Sync.disconnect(); await DB.destroy('ritmo'); localStorage.clear(); location.hash = 'hoy'; location.reload();
+    await Sync.disconnect(); await Llave.clear(); await DB.destroy('ritmo'); localStorage.clear(); location.hash = 'hoy'; location.reload();
   }
 };
 
 /* ---------- Formularios: devuelven un texto de error o nada ---------- */
 const F = {
   async onboard(f) { const c = [...f.querySelectorAll('[name=t]:checked')]; if (!c.length) { toast('Elige al menos uno o crea el tuyo.'); return; } await save(...c.map((x, i) => ['habits', 'put', habitFromTemplate(TEMPLATES[x.value], uid(), TODAY, i)])); if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); render(true); },
-  async habit(f, v) {
-    const base = f.draft, type = f.elements.type.value, isNew = !habit(base.id), t = k => (v[k] || '').trim(), int = k => Math.round(num(v[k]) || 0);
-    const items = type === 'list' ? [...new Set(t('items').split('\n').map(x => x.trim()).filter(Boolean))].map(name => (base.items || []).find(i => i.name === name) || { id: uid(), name }) : [];
-    const simple = type === 'check' || type === 'workout', bad = !simple && ['min', 'target', 'ideal'].some(k => t(k) && num(v[k]) === null);
-    if (bad) return 'Las metas deben ser números, por ejemplo 7,5.';
-    const goals = simple ? { min: null, target: 1, ideal: null } : { min: num(v.min) || null, target: num(v.target) || 0, ideal: num(v.ideal) || null };
-    const kind = v.freq, old = cfg(base).freq, every = int('every');
-    const freq = kind === 'weekdays' ? { kind, days: [...f.querySelectorAll('[name=day]:checked')].map(x => Number(x.value)) } : kind === 'perWeek' || kind === 'perMonth' ? { kind, times: int('times') } : kind === 'interval' ? { kind, every, anchor: isNew ? v.startDate : old.kind === 'interval' && old.every === every ? old.anchor : TODAY } : { kind: 'daily' };
-    let h = { ...base, icon: t('icon'), name: t('name'), categoryId: v.categoryId, moment: v.moment, type, items, reminder: v.reminder || '', startDate: v.startDate || '', unit: simple || type === 'list' ? '' : type === 'duration' ? 'min' : type === 'percent' ? '%' : t('unit'), step: num(v.step) || 1 };
+  async habit(f) {
+    const E = f.elements, blank = k => !E[k].closest('[hidden]') && E[k].value.trim() && num(E[k].value) === null; if (['target', 'min', 'ideal', 'step', 'times', 'every'].some(blank)) return 'Las cantidades deben ser números, por ejemplo 7,5.';
+    const { h: raw, freq, goals, isNew } = readHabit(f); let h = raw;
+    if (E.unit && !E.unit.hidden && !E.unit.closest('[hidden]') && !h.unit) return 'Escribe qué vas a contar: páginas, km, vasos…';
     h = isNew || h.startDate > TODAY ? { ...h, config: [{ from: h.startDate, freq, goals }] } : Logic.withConfig(h, TODAY, freq, goals);
     const err = Logic.validateHabit(h); if (err.length) return err.join('\n');
     if (!isNew && S.entries.some(e => e.habitId === h.id && e.date < h.startDate)) return 'Hay registros anteriores a esa fecha de inicio.';
     const first = h.config.reduce((a, b) => a.from < b.from ? a : b); if (h.startDate < first.from) h.config = h.config.map(c => c === first ? { ...c, from: h.startDate } : c);
     const ops = [['habits', 'put', h]]; if (f.tip) ops.push(['decisions', 'put', { id: f.tip, date: TODAY, choice: 'aceptada' }]);
-    if (await save(...ops)) { closeDialog(); render(); toast(isNew ? 'Hábito creado.' : 'Cambios guardados.'); }
+    if (await save(...ops)) { if (isNew) ui.habTab = 'mios'; closeDialog(); render(); toast(isNew ? `«${h.name}» añadido.` : 'Cambios guardados.'); }
   },
   async entry(f, v) {
     const h = habit(f.dataset.id), date = f.dataset.date, p = { note: (v.note || '').trim(), rest: !!v.rest };
     if (h.type === 'check' || (h.type === 'workout' && !f.elements.done.disabled)) p.value = v.done ? 1 : 0;
-    else if (f.elements.value) { if ((v.value || '').trim() && num(v.value) === null) return 'Escribe un número, por ejemplo 7,5.'; p.value = num(v.value) || 0; if (h.type === 'percent' && p.value > 100) return 'Un porcentaje no puede pasar de 100.'; }
+    else if (f.elements.value) { if ((v.value || '').trim() && num(v.value) === null) return 'Escribe un número, por ejemplo 7,5.'; p.value = num(v.value) || 0; if (h.type === 'rating' && (p.value > h.scale || p.value % 1)) return `La nota va de 1 a ${h.scale}, sin decimales.`; if (h.type === 'percent' && p.value > 100) return 'Un porcentaje no puede pasar de 100.'; }
     if (await setEntry(h, date, p, true)) closeDialog();
   },
   async journal(f, v) { const d = f.dataset.date, j = S.journal.find(x => x.id === d) || { id: d, date: d }; if (await put('journal', { ...j, text: v.text.trim() })) { closeDialog(); render(); } },
@@ -276,7 +277,7 @@ const F = {
   async goalValue(f, v) { const n = num(v.current); if (n === null) return 'Escribe un número.'; await put('goals', { ...S.goals.find(g => g.id === f.dataset.id), current: n }); closeDialog(); render(); },
   async routine(f, v) { const id = f.dataset.id, chosen = [...f.querySelectorAll('[name=ex]:checked')].map(x => x.value), old = (S.routines.find(r => r.id === id) || { items: [] }).items.map(i => i.exerciseId); if (!v.name.trim()) return 'Ponle un nombre a la rutina.'; if (!chosen.length) return 'Elige al menos un ejercicio.';
     chosen.sort((a, b) => (old.indexOf(a) + 1 || 99) - (old.indexOf(b) + 1 || 99));
-    await put('routines', { id, name: v.name.trim(), days: [...f.querySelectorAll('[name=day]:checked')].map(x => Number(x.value)), rest: Math.min(900, Math.max(10, num(v.rest) || 90)), items: chosen.map(exerciseId => ({ exerciseId, sets: Math.min(20, Math.max(1, Math.round(num(v['sets-' + exerciseId]) || 3))) })) }); closeDialog(); render(); },
+    await put('routines', { id, name: v.name.trim(), days: [...f.querySelectorAll('[name=day]:checked')].map(x => Number(x.value)), rest: Math.min(900, Math.max(10, num(v.rest) || 90)), items: chosen.map(exerciseId => ({ ...(S.routines.find(r => r.id === id) || { items: [] }).items.find(i => i.exerciseId === exerciseId), exerciseId, sets: Math.min(20, Math.max(1, Math.round(num(v['sets-' + exerciseId]) || 3))) })) }); closeDialog(); render(); },
   async exercise(f, v) { const lo = Math.round(num(v.repMin) || 0), hi = Math.round(num(v.repMax) || 0); if (!v.name.trim()) return 'Ponle un nombre.'; if (lo < 1 || hi < lo) return 'Revisa el rango de repeticiones.'; await put('exercises', { id: f.dataset.id, name: v.name.trim(), kind: f.elements.kind.value, repMin: lo, repMax: hi, increment: num(v.increment) || 2.5 }); closeDialog(); render(); },
   async finish(f, v) { if (!D.isKey(v.date) || v.date > TODAY) return 'Elige una fecha que no sea futura.'; const m = num(v.minutes); if (!m || m > 1440) return 'Revisa la duración.'; const ok = await liveSave(w => { Object.assign(w, { status: 'done', date: v.date, minutes: Math.round(m), energy: Number(v.energy) || null, note: v.note.trim() }); w.items.forEach(i => { i.sets = i.sets.filter(s => s.done); }); w.items = w.items.filter(i => i.sets.length); });
     if (!ok) return; ui.timer = null; const last = doneWorkouts().find(w => w.date === v.date); const pr = last ? last.items.filter(i => { const e = exOf(i.exerciseId), k = Logic.recordFields[e.kind][0], h = Logic.exerciseHistory(e.id, S.workouts), me = h.find(x => x.workoutId === last.id); return h.length > 1 && me && me[k] > 0 && h.every(x => x === me || x[k] < me[k]); }).map(i => exName(i.exerciseId)) : [];
@@ -301,15 +302,15 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('submit', async e => {
   const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault(); if (f.busy) return; f.busy = true;
-  try { const msg = await F[f.dataset.form](f, Object.fromEntries(new FormData(f))); const el = $('.err', f); if (el) { el.textContent = msg || ''; if (msg) el.scrollIntoView({ block: 'nearest' }); } }
+  try { const msg = await F[f.dataset.form](f, Object.fromEntries(new FormData(f)), e.submitter && e.submitter.value); const el = $('.err', f); if (el) { el.textContent = msg || ''; if (msg) el.scrollIntoView({ block: 'nearest' }); } }
   catch (x) { console.error(x); toast('Algo falló y no se guardó.', null, true); } finally { f.busy = false; }
 });
-document.addEventListener('input', e => { if (e.target.id === 'hq') { ui.hq = e.target.value; const p = e.target.selectionStart; render(); const q = $('#hq'); q.focus(); q.setSelectionRange(p, p); } });
+document.addEventListener('input', e => { const f = e.target.form, k = f && f.dataset.form; if (k === 'habit') syncHabitForm(f, e.target.name); else if (k === 'iaAsk') syncAsk(f); });
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset, f = t.closest('form');
-  if (f && f.dataset.form === 'habit') return syncHabitForm(f);
+  if (f && ['habit', 'iaAsk'].includes(f.dataset.form)) return; // ya se atiende en «input»
   if (f && f.dataset.form === 'goal') { if (t.name === 'horizon') f.elements.dueDate.value = D.add(f.elements.startDate.value || TODAY, { week: 7, month: 30, quarter: 90, year: 365 }[t.value]); return syncGoalForm(f); }
-  if (d.filter && t.id !== 'hq') { ui[d.filter] = t.value; return render(); }
+  if (d.filter) { ui[d.filter] = t.value; return render(); }
   if (d.setting) { await setSettings({ [d.setting]: t.type === 'checkbox' ? t.checked : d.setting === 'dayEndsAt' ? Number(t.value) : t.value }); TODAY = D.today(Number(settings().dayEndsAt)); theme(); return render(); }
   if (d.set) { const [i, j, k] = d.set.split(','), v = num(t.value); if (t.value.trim() && v === null) { t.value = ''; toast('Escribe solo números.'); } return liveSave(w => { w.items[i].sets[j][k] = k === 'rpe' && v ? Math.min(10, v) : v; }); }
   if (d.exnote) return liveSave(w => { w.items[d.exnote].note = t.value.trim(); });
@@ -337,11 +338,12 @@ function minute() {
   });
 }
 
-(async function boot() {
+document.addEventListener('DOMContentLoaded', async function boot() {
+  await Llave.start().catch(console.error);
   try {
     await DB.open(localStorage.getItem('ritmo-demo') ? 'ritmo-demo' : 'ritmo'); await reload(); render();
     setInterval(() => { tickTimer(); refreshIfStale(); }, 250); Sync.start().catch(console.error); setInterval(() => { if (!document.hidden) Sync.now(); }, 300000); addEventListener('online', () => Sync.now()); setInterval(minute, 30000); minute(); document.addEventListener('visibilitychange', () => { if (!document.hidden) minute(); Sync.now(); });
     snapshot(TODAY).catch(console.error);
   } catch (e) { console.error(e); $('#main').innerHTML = empty('No se pudo abrir el almacenamiento', 'Ritmo guarda los datos en el navegador. Sal de la navegación privada, cierra otras pestañas de Ritmo y recarga.', btn('reload', 'Recargar')); }
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(console.error);
-})();
+});

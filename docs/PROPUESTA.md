@@ -48,14 +48,13 @@ Las apps de hábitos suelen tratar un día imperfecto como un fracaso, y sus est
 |---|---|
 | Cuentas para otras personas | Obligan a tener servidor, autenticación y obligaciones legales |
 | Avisos push con la app cerrada | Necesitan servidor |
-| IA integrada | Necesita clave, coste y consentimiento; antes conviene tener datos reales |
 | Apple Health y Health Connect | No son accesibles desde una web; requieren app nativa o puente |
 | Resumen anual narrado | No tiene sentido sin un año de datos |
 | Plantillas compartidas o funciones sociales | No resuelven tu problema y pueden generar comparación |
 
 ## 6. Propuesta de MVP
 
-Lo construido permite cerrar el ciclo completo: definir → registrar → ver → ajustar. La gamificación viene activada, se puede apagar y se calcula siempre desde los registros. Fuera quedan cuentas, push e IA integrada.
+Lo construido permite cerrar el ciclo completo: definir → registrar → ver → ajustar. La gamificación viene activada, se puede apagar y se calcula siempre desde los registros. Fuera quedan cuentas y push. El ayudante de IA se añadió después (apartado 12).
 
 ## 7. Flujo principal
 
@@ -107,7 +106,7 @@ Lo construido permite cerrar el ciclo completo: definir → registrar → ver �
 | Decisión | sugerencia, aceptada o rechazada, fecha | |
 | Marca de borrado | elemento y momento | Evita que otro dispositivo recupere lo eliminado |
 
-El **usuario** no es una entidad mientras no haya cuentas. El **recordatorio** es un campo del hábito. Las **insignias**, puntos, rachas y récords se calculan y no se guardan. El **resumen de IA** está pendiente; su registro debería incluir periodo, datos usados, modelo y decisión del usuario.
+El **usuario** no es una entidad mientras no haya cuentas. El **recordatorio** es un campo del hábito. Las **insignias**, puntos, rachas y récords se calculan y no se guardan. Las **propuestas del ayudante** se guardan en `plans`, con su origen, los datos usados, los motivos y si se aceptaron.
 
 Cómo se evitan incoherencias:
 
@@ -142,7 +141,9 @@ El límite de esta elección: si la interfaz crece mucho, mantener HTML en plant
 
 ## 12. Inteligencia artificial
 
-**Qué hay hoy**: ninguna IA. La app calcula patrones y sugerencias con reglas fijas y lo indica en cada tarjeta. En Ajustes puedes preparar un resumen, revisarlo y pegarlo tú en el asistente que prefieras. Las notas personales se excluyen por defecto.
+**Qué hay hoy**: un ayudante que propone rutinas, menús y respuestas. Funciona copiando y pegando en cualquier IA, o conectado a Claude con una clave propia. Enseña el texto exacto que se envía, separa los datos usados de los motivos y no guarda nada hasta que la persona lo acepta o lo cambia. No propone planes a menores de 14 años ni si hay una enfermedad, un embarazo o una lesión seria; rechaza menús por debajo de 1.500 kcal, no da calorías a menores de 18 y avisa si un plato parece chocar con una alergia.
+
+Aparte, la app calcula patrones y sugerencias con reglas fijas y lo indica en cada tarjeta.
 
 | Ya cubierto por reglas | Umbral |
 |---|---|
@@ -151,13 +152,13 @@ El límite de esta elección: si la interfaz crece mucho, mantener HTML en plant
 | Día de la semana flojo | 30 puntos menos que el resto, con 5 ocasiones o más |
 | Relación con el ánimo | 10 días o más en cada grupo y diferencia clara |
 
-**Pendiente con IA**: convertir un objetivo en hitos y hábitos, redactar el resumen mensual, proponer una planificación semanal y preguntas de reflexión según lo escrito.
+**Pendiente con IA**: convertir un objetivo en hitos y hábitos, redactar el resumen mensual y preparar preguntas de reflexión según lo escrito.
 
-Condiciones: consentimiento explícito y revocable; enviar totales y no el diario; separar en pantalla hechos, patrones y sugerencias; mostrar el porqué; nada se aplica sin tu confirmación; sin consejos médicos. La clave debe vivir en un servidor, nunca en el navegador.
+Condiciones: consentimiento explícito y revocable; enviar totales y no el diario; separar en pantalla hechos, patrones y sugerencias; mostrar el porqué; nada se aplica sin tu confirmación; sin consejos médicos. La clave vive en el navegador porque la app es de una sola persona y no tiene servidor; si la usan más personas, debe pasar a un servidor.
 
 ## 13. Privacidad y seguridad
 
-**Hecho**: sin sincronización, los datos no salen del dispositivo; con ella, salen cifrados y solo hacia GitHub, único destino que permite la política de seguridad; los textos se escapan para impedir código inyectado; copia cifrada con AES-GCM y frase propia; exportación y borrado completos.
+**Hecho**: sin sincronización, los datos no salen del dispositivo; con ella, salen cifrados hacia GitHub; al ayudante solo se envía lo que se ve en pantalla y al pulsar el botón. La política de seguridad solo permite GitHub y la API de Claude como destinos; los textos se escapan para impedir código inyectado; copia cifrada con AES-GCM y frase propia; exportación y borrado completos.
 
 **Límites que debes conocer**: no hay contraseña de acceso, así que protege quien protege tu ordenador; los datos no están cifrados en el disco; la copia normal tampoco. La clave de GitHub se guarda en el navegador; limita su acceso a un solo repositorio.
 
@@ -193,7 +194,7 @@ Para saber si el producto funciona: días con registro por semana, tiempo de reg
 | 1. MVP | Lo descrito en el punto 4 | Hecho |
 | 2. Uso real | 3 o 4 semanas usándola; ajustar fricciones; publicarla con HTTPS para el móvil | Registras 5 días o más por semana |
 | 3. Sincronización | Archivo cifrado y fusión automática | Hecho; faltan los avisos push |
-| 4. IA | Consentimiento, resumen mensual, dividir objetivos | Hay 8 semanas de datos |
+| 4. Más IA | Resumen mensual, dividir objetivos | Hay 8 semanas de datos |
 | 5. Integraciones | App con Capacitor, pasos, sueño, reloj | Registrar a mano es lo que más molesta |
 
 ## 17. Criterios de aceptación
@@ -230,5 +231,5 @@ Las reglas de cálculo tienen pruebas automáticas en `tests/`. Las pantallas se
 ## Preguntas para la segunda versión
 
 1. ¿Qué dos o tres hábitos quieres sostener primero, y cuál sería su mínimo en un día malo?
-2. ¿Aceptarías que un resumen de tus datos se enviara a una IA, o prefieres que siga siendo manual?
+2. ¿Te basta con copiar y pegar en el ayudante, o te compensa pagar la conexión directa?
 3. ¿Usas reloj o Apple Health? Decide si merece la pena una app nativa.

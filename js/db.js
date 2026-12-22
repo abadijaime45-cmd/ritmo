@@ -9,7 +9,7 @@ const DB = (() => {
     async open(n) {
       if (db) db.close();
       name = n;
-      const r = indexedDB.open(n, 2);
+      const r = indexedDB.open(n, 3);
       r.onupgradeneeded = () => ALL.forEach(s => { if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath: 'id' }); });
       db = await req(r);
       db.onversionchange = () => db.close();

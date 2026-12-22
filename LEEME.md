@@ -1,6 +1,6 @@
 # Ritmo
 
-Hábitos, objetivos y entrenamientos. Funciona en el navegador y guarda todo en tu dispositivo. Si quieres, sincroniza una copia cifrada entre el móvil y el ordenador.
+Hábitos, entrenamientos y menús. Funciona en el navegador y guarda todo en tu dispositivo. Si quieres, sincroniza una copia cifrada entre el móvil y el ordenador.
 
 ## Abrirla en el Mac
 
@@ -25,6 +25,17 @@ Usa la misma dirección en el ordenador. `localhost` y la dirección publicada t
 
 Se sincroniza al abrir, unos segundos después de cada cambio y cada cinco minutos. Si cambias lo mismo en los dos sitios, gana lo más reciente. Los datos se cifran antes de salir; sin la frase no se pueden leer. Si pierdes un dispositivo, revoca la clave en GitHub.
 
+## Ayudante de IA
+
+Propone rutinas, menús semanales y respuestas a partir de tu meta y los datos que le des. Nada se guarda hasta que lo aceptas, y puedes cambiarlo antes. Hay dos formas de usarlo:
+
+- **Gratis, copiando y pegando:** Ritmo prepara la petición, la pegas en la IA que uses y traes la respuesta.
+- **Conectado a Claude:** creas una clave en la [consola de Claude](https://platform.claude.com/keys/api-keys) y la pegas en Ritmo → Ayudante → Conectar Claude. Se paga según el uso. Pon un límite de gasto en la consola.
+
+La clave se guarda sin cifrar en ese navegador y no entra en las copias ni en la sincronización: hay que ponerla en cada dispositivo. Otra web tuya publicada bajo la misma dirección `github.io` podría leerla. Para anularla, bórrala en la consola.
+
+La IA puede equivocarse y no sustituye a un profesional sanitario.
+
 ## Copias de seguridad
 
 Descarga una de vez en cuando desde Ajustes. Si borras los datos del navegador, es la única forma de recuperarlos. La copia normal se puede leer; la cifrada necesita tu frase.
@@ -44,7 +55,9 @@ También puedes abrir `http://localhost:5178/tests/`.
 | `js/logic.js` | Reglas: frecuencias, rachas, estadísticas, progresión, copias |
 | `js/db.js` | Almacenamiento y cifrado |
 | `js/sync.js` | Sincronización cifrada |
-| `js/views.js` | Pantallas |
+| `js/ia.js` | Reglas del ayudante, comprobación de respuestas y conexión con Claude |
+| `js/ayudante.js` | Pantalla del ayudante |
+| `js/views.js` | Resto de pantallas |
 | `js/app.js` | Acciones y arranque |
 | `js/ui.js` | Utilidades y gráficas |
 | `js/demo.js` | Plantillas y datos de demostración |

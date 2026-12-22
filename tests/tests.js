@@ -91,6 +91,35 @@
   test('CSV neutraliza fórmulas', () => { const h = H(daily, T); if (!L.csv(S([h], { entries: [{ habitId: 'h', date: T, value: 1, note: '=1+1' }] })).includes("'=1+1")) throw new Error('fórmula sin neutralizar'); });
   test('calendario .ics', () => { const h = H({ kind: 'weekdays', days: [1, 3] }, '2026-12-01'); h.reminder = '21:30'; const t = L.ics([h], T); if (!t.includes('BYDAY=TU,TH') || !t.includes('DTSTART:20261222T213000')) throw new Error(t); });
 
+  test('total semanal: suma, semana en curso y prorrateo', () => {
+    const h = H({ kind: 'weekTotal' }, '2026-12-07', { min: null, target: 70, ideal: null }), i = E({ '2026-12-07': 30, '2026-12-12': 40, '2026-12-15': 69, '2026-12-21': 10 }, h);
+    eq(L.units(h, i, T).map(u => [u.state, u.count]), [['done', 70], ['missed', 69], ['pending', 10]]);
+    eq(L.periodProgress(h, i, T, T), { done: 10, quota: 70, unit: 'week', sum: true }); eq(L.streak(h, i, T), { current: 0, best: 1, unit: 'week' }); eq(L.compliance([h], i, '2026-12-07', T, T).expected, 2);
+    const d = H({ kind: 'weekTotal' }, '2026-12-19', { target: 70 }); eq(L.units(d, E({ '2026-12-20': 20 }, d), T)[0].state, 'done'); eq(L.validateHabit(h), []); eq(L.validateHabit({ ...h, type: 'check' }).length, 1);
+  });
+  test('nota: límite de la escala y nota mínima', () => {
+    const h = { ...H(daily, T, { target: 3 }, 'rating'), scale: 5 }; eq(L.validateHabit(h), []); eq([2, 3, 5].map(v => L.isDone(h, T, E({ [T]: v }, h))), [false, true, true]);
+    eq(L.validateHabit({ ...h, scale: 7 }).length, 1); eq(L.validateHabit({ ...H(daily, T, { target: 6 }, 'rating'), scale: 5 }).length, 1);
+  });
+  test('una copia antigua, sin planes, sigue valiendo', () => { eq(L.validateBackup({ app: 'ritmo', version: 1, data: { habits: [H(daily, T)] } }).plans, []); throws(() => L.validateBackup({ app: 'ritmo', version: 1, data: { plans: [{ id: 'x' }] } })); });
+
+  const P = { edad: 30, meta: 'salud', dias: 3 }, J = JSON.stringify, base = { resumen: 'r', datos_usados: ['a'], por_que: [], precauciones: [] }, menu = o => J({ ...base, kcal_dia: 2200, proteina_g: 120, dias: [{ dia: 0, comidas: [{ nombre: 'Cena', plato: 'Pasta con nueces', minutos: 10 }] }], compra: ['Nueces, 100 g'], ...o });
+  test('IA: cuándo no propone un plan', () => {
+    const b = (k, o) => !!Ia.block(k, { ...P, ...o }); eq([b('entreno', {}), b('comidas', {}), b('entreno', { edad: null }), b('comidas', { edad: 12 }), b('comidas', { salud: true }), b('entreno', { salud: true }), b('comidas', { edad: 16, meta: 'grasa' }), b('entreno', { edad: 16 })], [false, false, true, true, true, true, true, false]);
+  });
+  test('IA: rechaza menús con muy pocas calorías y las oculta a menores', () => { throws(() => Ia.parse('comidas', menu({ kcal_dia: 1100 }), P)); eq(Ia.parse('comidas', menu(), P).kcal, 2200); eq(Ia.parse('comidas', menu(), { edad: 16 }).kcal, null); });
+  test('IA: avisa si un plato choca con las alergias', () => { const x = Ia.parse('comidas', menu(), P); eq(Ia.allergyHits(x, 'Alergia a las nueces').length, 2); eq(Ia.allergyHits(x, 'lactosa').length, 0); eq(Ia.allergyHits(x, ''), []); });
+  test('IA: limita cifras absurdas y descarta lo que falta', () => {
+    const r = Ia.parse('entreno', 'Aquí tienes:\n```json\n' + J({ ...base, rutinas: [{ nombre: 'A', dias: [0, 0, 9, '2'], ejercicios: [{ nombre: 'Sentadilla', tipo: 'fuerza', nota: '', series: 99, rep_min: 12, rep_max: 5 }, { nombre: '' }], descanso_segundos: 1 }, { nombre: 'vacía', dias: [], ejercicios: [] }] }) + '\n```', P).rutinas;
+    eq(r, [{ name: 'A', days: [0], rest: 10, items: [{ name: 'Sentadilla', kind: 'strength', note: '', sets: 10, lo: 12, hi: 12 }] }]); throws(() => Ia.parse('entreno', 'no sé')); throws(() => Ia.parse('entreno', '{"rutinas":[]}'));
+  });
+  test('IA: la petición lleva solo lo que toca y la forma cerrada', () => {
+    const ctx = { goals: ['Correr 5 km'], habits: [], workouts: 2, exercises: ['Plancha'], lifts: [] }, c = Ia.message('comidas', { ...P, alergias: 'nueces', molestias: 'rodilla' }, ctx), b = Ia.body('entreno', 'x', 'claude-opus-5-6');
+    eq([c.includes('nueces'), c.includes('rodilla'), c.includes('Correr 5 km'), c.includes('Plancha')], [true, false, true, false]); eq([b.model, b.stream, b.output_config.format.type], ['claude-opus-5-6', true, 'json_schema']);
+    const walk = s => { if (s.type === 'object') { eq(s.additionalProperties, false); eq(s.required, Object.keys(s.properties)); Object.values(s.properties).forEach(walk); } if (s.items) walk(s.items); }; Object.values(Ia.SCHEMAS).forEach(walk);
+  });
+  test('IA: lee la respuesta aunque llegue a trozos', () => { const got = []; let r = ''; ['event: ping\nda', 'ta: {"type":"ping"}\n\ndata: {"type":"a"', '}\r\n\r\ndata: {"t'].forEach(x => { r = Ia.events(r + x, e => got.push(e.type)); }); eq(got, ['ping', 'a']); eq(r, 'data: {"t'); });
+
   globalThis.testReport = out.join('\n') + '\n\n' + (out.length - fail) + ' de ' + out.length + ' pruebas correctas';
   globalThis.testFailed = fail;
 })();

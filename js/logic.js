@@ -26,9 +26,11 @@
   const minK = (a, b) => a < b ? a : b, maxK = (a, b) => a > b ? a : b;
 
   /* ---------- Hábitos ---------- */
-  const TYPES = ['check', 'number', 'counter', 'duration', 'percent', 'list', 'workout'];
-  const FREQS = ['daily', 'weekdays', 'perWeek', 'perMonth', 'interval'];
-  const isQuota = f => f.kind === 'perWeek' || f.kind === 'perMonth';
+  const TYPES = ['check', 'number', 'counter', 'duration', 'percent', 'list', 'workout', 'rating'];
+  const FREQS = ['daily', 'weekdays', 'perWeek', 'perMonth', 'interval', 'weekTotal'];
+  // weekTotal: las metas se comparan con la suma de lunes a domingo, repartida como se quiera.
+  const isTotal = f => f.kind === 'weekTotal', isWeek = f => f.kind === 'perWeek' || isTotal(f);
+  const isQuota = f => isWeek(f) || f.kind === 'perMonth';
   const MAX_REST = 3; // descansos por hábito y mes
   const entryId = (habitId, date) => habitId + '|' + date;
 
@@ -76,8 +78,9 @@
   function levelOf(h, date, e) {
     if (!e) return 'none';
     if (e.rest) return 'rest';
-    const v = Number(e.value) || 0, g = configAt(h, date).goals;
+    const v = Number(e.value) || 0, c = configAt(h, date), g = c.goals;
     if (v <= 0) return 'none';
+    if (isTotal(c.freq)) return 'min'; // sumar algo ya cuenta; la meta se mira por semana
     if (g.ideal && g.ideal > g.target && v >= g.ideal) return 'ideal';
     if (v >= g.target) return 'target';
     return v >= (g.min || g.target) ? 'min' : 'partial';
@@ -104,12 +107,19 @@
         }
         continue;
       }
-      const week = s.freq.kind === 'perWeek';
+      const week = isWeek(s.freq);
       let p = week ? D.weekStart(s.from) : D.monthStart(s.from);
       const last = s.to ? minK(s.to, today) : today;
       while (p <= last) {
         const pEnd = week ? D.weekEnd(p) : D.monthEnd(p), all = D.range(p, pEnd);
         const act = all.filter(d => d >= s.from && (!s.to || d <= s.to) && isActive(h, d));
+        if (isTotal(s.freq)) {
+          const need = (s.goals.min || s.goals.target) * act.length / 7, open = act.some(d => d >= today);
+          const sum = act.reduce((t, d) => { const e = d <= today && idx.get(entryId(h.id, d)); return t + (e && !e.rest ? Number(e.value) || 0 : 0); }, 0);
+          const state = !act.length ? 'neutral' : sum + 1e-9 >= need ? 'done' : open ? 'pending' : 'missed';
+          out.push({ unit: 'week', key: minK(act.length ? act[act.length - 1] : pEnd, today), state, expected: state === 'done' || state === 'missed' ? 1 : 0, done: state === 'done' ? 1 : 0, count: sum, quota: need });
+          p = D.add(p, 7); continue;
+        }
         const n = act.filter(d => d <= today && isDone(h, d, idx)).length;
         const quota = Math.min(act.length, act.length === all.length ? s.freq.times : Math.round(s.freq.times * act.length / all.length));
         const left = act.filter(d => d > today || (d === today && !isDone(h, d, idx))).length;
@@ -128,7 +138,7 @@
     return { expected, done, rate: expected ? done / expected : null };
   }
   function streak(h, idx, today) {
-    const us = units(h, idx, today), unit = us.length ? us[us.length - 1].unit : (isQuota(currentConfig(h).freq) ? (currentConfig(h).freq.kind === 'perWeek' ? 'week' : 'month') : 'day');
+    const us = units(h, idx, today), unit = us.length ? us[us.length - 1].unit : (isQuota(currentConfig(h).freq) ? (isWeek(currentConfig(h).freq) ? 'week' : 'month') : 'day');
     let cur = 0, best = 0;
     us.filter(u => u.unit === unit).forEach(u => {
       if (u.state === 'done') best = Math.max(best, ++cur); else if (u.state === 'missed') cur = 0;
@@ -136,8 +146,9 @@
     return { current: cur, best, unit };
   }
   function periodProgress(h, idx, date, today) {
-    const f = configAt(h, date).freq; if (!isQuota(f)) return null;
-    const a = f.kind === 'perWeek' ? D.weekStart(date) : D.monthStart(date), b = f.kind === 'perWeek' ? D.weekEnd(date) : D.monthEnd(date);
+    const c = configAt(h, date), f = c.freq; if (!isQuota(f)) return null;
+    const a = isWeek(f) ? D.weekStart(date) : D.monthStart(date), b = isWeek(f) ? D.weekEnd(date) : D.monthEnd(date);
+    if (isTotal(f)) return { done: total(h, idx, a, minK(b, today)), quota: c.goals.target, unit: 'week', sum: true };
     return { done: D.range(a, minK(b, today)).filter(d => isDone(h, d, idx)).length, quota: f.times, unit: f.kind === 'perWeek' ? 'week' : 'month' };
   }
   // Las cuotas flexibles suman si se hacen, pero no restan el día en que no se hacen.
@@ -171,6 +182,9 @@
     if (!(g.target > 0)) err.push('La meta debe ser mayor que cero.');
     if (g.min && g.min > g.target) err.push('El mínimo no puede superar la meta.');
     if (g.ideal && g.ideal < g.target) err.push('El ideal no puede ser menor que la meta.');
+    if (h.type === 'rating' && ![5, 10].includes(h.scale)) err.push('Elige si puntúas de 1 a 5 o de 1 a 10.');
+    if (h.type === 'rating' && Math.max(g.target, g.ideal || 0) > (h.scale || 10)) err.push('La nota no puede pasar de ' + (h.scale || 10) + '.');
+    if (isTotal(f) && !['number', 'counter', 'duration'].includes(h.type)) err.push('El total de la semana solo sirve para cantidades y minutos.');
     if (h.type === 'percent' && Math.max(g.target, g.ideal || 0) > 100) err.push('Un porcentaje no puede pasar de 100.');
     if (h.type === 'list' && !(h.items || []).length) err.push('Añade al menos una actividad a la lista.');
     if (h.type === 'list' && g.target > (h.items || []).length) err.push('La meta supera el número de actividades de la lista.');
@@ -321,7 +335,7 @@
   }
 
   /* ---------- Copias, CSV y calendario ---------- */
-  const STORES = ['habits', 'categories', 'entries', 'goals', 'exercises', 'routines', 'workouts', 'journal', 'reviews', 'rewards', 'challenges', 'decisions', 'settings', 'deleted'];
+  const STORES = ['habits', 'categories', 'entries', 'goals', 'exercises', 'routines', 'workouts', 'journal', 'reviews', 'rewards', 'challenges', 'decisions', 'settings', 'plans', 'deleted'];
   function validateBackup(d) {
     if (!d || d.app !== 'ritmo' || typeof d.data !== 'object' || !d.data) throw new Error('El archivo no es una copia de Ritmo.');
     if (d.version > 1) throw new Error('La copia viene de una versión más nueva de Ritmo.');
@@ -338,6 +352,7 @@
     out.workouts.forEach(w => { if (!D.isKey(w.date) || !Array.isArray(w.items) || w.items.some(i => !Array.isArray(i.sets))) throw new Error('Hay entrenamientos dañados.'); });
     out.goals.forEach(g => { if (!D.isKey(g.startDate) || !D.isKey(g.dueDate) || !Array.isArray(g.milestones) || !Array.isArray(g.habitIds)) throw new Error('Hay objetivos dañados.'); });
     out.routines.forEach(r => { if (!Array.isArray(r.items) || !Array.isArray(r.days)) throw new Error('Hay rutinas dañadas.'); });
+    out.plans.forEach(x => { if (!['entreno', 'comidas', 'pregunta'].includes(x.kind) || !x.data || typeof x.data !== 'object') throw new Error('Hay planes del ayudante dañados.'); });
     out.exercises.forEach(x => { if (!recordFields[x.kind]) throw new Error('Hay ejercicios dañados.'); });
     [out.journal, out.reviews].forEach(l => l.forEach(j => { if (!D.isKey(j.date)) throw new Error('Hay reflexiones con fecha dañada.'); }));
     return out;
@@ -376,5 +391,5 @@
     return L.concat('END:VCALENDAR', '').join('\r\n');
   }
 
-  root.Logic = { D, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, csv, ics, pct };
+  root.Logic = { D, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, csv, ics, pct };
 })(globalThis);

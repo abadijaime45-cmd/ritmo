@@ -1,7 +1,7 @@
 /* Estado en memoria, utilidades de interfaz y gráficas. */
 const { D, DIAS } = Logic;
 let S = {}, IDX = new Map(), TODAY = D.today();
-const ui = { date: null, calMode: 'month', calDate: null, gymTab: 'entrenar', range: 28, fCat: '', fHabit: '', fGoal: '', hq: '', hCat: '', hState: 'active', timer: null, exId: '' };
+const ui = { date: null, calMode: 'month', calDate: null, gymTab: 'entrenar', range: 28, fCat: '', fHabit: '', fGoal: '', habTab: 'mios', cat: '', hState: 'active', order: false, ia: null, timer: null, exId: '' };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
@@ -24,6 +24,7 @@ const isDemo = () => DB.name === 'ritmo-demo';
 
 const PATHS = {
   hoy: 'M4 12.5l5 5L20 6.5', calendario: 'M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4', habitos: 'M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5', objetivos: 'M12 3v18M12 4h8l-2.5 3.5L20 11h-8',
+  ayudante: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5v5M16 18h5',
   gimnasio: 'M3 9.5v5M6.5 7v10M17.5 7v10M21 9.5v5M6.5 12h11', progreso: 'M4 20V11M10 20V4M16 20v-6M21 20H3', reflexion: 'M5 4h14v16H5zM9 9h6M9 13h6', logros: 'M7 4h10v5a5 5 0 01-10 0zM12 14v6M8.5 20h7', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', mas: 'M5 12h.5M12 12h.5M19 12h.5',
   prev: 'M14.5 5l-7 7 7 7', next: 'M9.5 5l7 7-7 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', dots: 'M5 12h.5M12 12h.5M19 12h.5', check: 'M4 12.5l5 5L20 6.5', close: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6'
 };
@@ -40,9 +41,22 @@ const bar = (r, label) => `<div class="bar" role="img" aria-label="${esc(label)}
 function freqText(f) {
   if (f.kind === 'daily') return 'Cada día';
   if (f.kind === 'weekdays') return f.days.length === 7 ? 'Cada día' : f.days.slice().sort().join() === '0,1,2,3,4' ? 'De lunes a viernes' : cap(f.days.slice().sort().map(d => DIAS[d].slice(0, 3)).join(', '));
+  if (f.kind === 'weekTotal') return 'Total de la semana';
   if (f.kind === 'interval') return 'Cada ' + f.every + ' días';
   return plural(f.times, 'vez', 'veces') + (f.kind === 'perWeek' ? ' por semana' : ' al mes');
 }
+const isNum = h => ['number', 'counter', 'duration', 'percent'].includes(h.type);
+// El plan de un hábito en una frase: «10 páginas al día», «50 páginas a la semana», «3 días por semana, 15 min cada vez».
+function planText(h, c = cfg(h)) {
+  const f = c.freq, amt = isNum(h) ? fmt(c.goals.target) + ' ' + (h.unit || '') : h.type === 'list' ? plural(c.goals.target, 'paso', 'pasos') : h.type === 'rating' ? 'nota del 1 al ' + (h.scale || 10) : '';
+  if (f.kind === 'weekTotal') return amt.trim() + ' a la semana';
+  if (f.kind === 'perWeek') return plural(f.times, 'día', 'días') + ' por semana' + (amt ? ', ' + amt.trim() + (isNum(h) ? ' cada vez' : '') : '');
+  if (!amt) return freqText(f);
+  return f.kind === 'daily' || (f.kind === 'weekdays' && f.days.length === 7) ? cap(amt.trim()) + (isNum(h) ? ' al día' : ', todos los días') : cap(amt.trim()) + ', ' + freqText(f).toLowerCase();
+}
+const planHtml = (h, c) => esc(planText(h, c));
+const colorOf = id => `--c:var(--s${Number(category(id).color) || 0})`;
+const bubble = (h, cls = '') => `<span class="em ${cls}" style="${colorOf(h.categoryId)}" aria-hidden="true">${esc(h.icon || '•')}</span>`;
 const streakText = (n, unit) => plural(n, ...({ day: ['día', 'días'], week: ['semana', 'semanas'], month: ['mes', 'meses'] })[unit]);
 const LEVELS = { none: 'Sin registrar', partial: 'Empezado', min: 'Mínimo cumplido', target: 'Meta cumplida', ideal: 'Ideal alcanzado', rest: 'Descanso' };
 
