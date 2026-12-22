@@ -14,10 +14,12 @@ const TEMPLATES = [
   ['🙏', 'Rezar', 'check', '', 1, 'espiritualidad', 'noche', DAILY, null, 1, null, 1],
   ['💊', 'Tomar vitaminas', 'check', '', 1, 'salud', 'mañana', DAILY, null, 1, null],
   ['🌿', 'Grounding', 'duration', 'min', 5, 'salud', 'mañana', WEEK(3), 5, 15, null],
-  ['💧', 'Beber agua', 'counter', 'vasos', 1, 'nutricion', '', DAILY, 5, 8, null, 1],
+  ['💧', 'Beber agua', 'counter', 'L', 0.5, 'nutricion', '', DAILY, 1.5, 2.5, null, 1],
   ['😴', 'Dormir', 'number', 'horas', 0.5, 'descanso', 'mañana', DAILY, 6.5, 7.5, null, 1],
   ['🚶', 'Caminar', 'number', 'pasos', 1000, 'ejercicio', '', DAILY, 4000, 8000, 10000, 1],
   ['💻', 'Mi proyecto', 'duration', 'min', 15, 'estudio', 'tarde', { kind: 'weekdays', days: [0, 1, 2, 3, 4] }, 15, 45, 90],
+  ['🧊', 'Cold plunge', 'check', '', 1, 'salud', '', WEEK(3), null, 1, null, 1],
+  ['✨', 'Skin care', 'check', '', 1, 'salud', 'noche', DAILY, null, 1, null, 1],
   ['🏃', 'Correr', 'number', 'km', 1, 'ejercicio', '', TOTAL, null, 10, null],
   ['🚴', 'Bicicleta', 'duration', 'min', 10, 'ejercicio', '', TOTAL, null, 90, null],
   ['🤸', 'Estirar', 'duration', 'min', 5, 'ejercicio', 'noche', DAILY, null, 10, null],
@@ -62,7 +64,7 @@ function demoData(today) {
       let p = base[h.name] + (n / days.length - .5) * .12; if (h.name === 'Mi proyecto' && D.dow(d) === 4) p = .2;
       const g = h.config[0].goals, hit = rnd() < p, r = rnd();
       let v = h.type === 'check' ? (hit ? 1 : 0) : hit ? (r < .25 && g.min ? g.min : r > .75 && g.ideal ? g.ideal : g.target) : r < .3 ? (g.min || 1) * .5 : 0;
-      if (h.name === 'Estudiar') v = hit ? 45 + Math.round(r * 4) * 15 : 0; else if (h.type === 'rating') v = hit ? 3 + Math.round(r * 2) : 2; else if (h.unit === 'horas') v = hit ? 7.5 + Math.round(r * 2) / 2 : 5.5; else v = Math.round(v);
+      if (h.name === 'Estudiar') v = hit ? 45 + Math.round(r * 4) * 15 : 0; else if (h.type === 'rating') v = hit ? 3 + Math.round(r * 2) : 2; else if (h.unit === 'horas') v = hit ? 7.5 + Math.round(r * 2) / 2 : 5.5; else v = h.unit === 'L' ? Math.round(v * 2) / 2 : Math.round(v);
       if (v) add(h, d, v); if (hit && h.name === 'Dormir') good = 1;
     });
     if (rnd() < .8) journal.push({ id: d, date: d, mood: Math.min(5, Math.max(1, Math.round(2.7 + good * .9 + rnd()))), energy: Math.min(5, Math.max(1, Math.round(2.5 + good + rnd()))), text: '' });
