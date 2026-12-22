@@ -345,6 +345,9 @@ document.addEventListener('DOMContentLoaded', async function boot() {
     await reload(); render();
     setInterval(() => { tickTimer(); refreshIfStale(); }, 250); Sync.start().catch(console.error); setInterval(() => { if (!document.hidden) Sync.now(); }, 300000); addEventListener('online', () => Sync.now()); setInterval(minute, 30000); minute(); document.addEventListener('visibilitychange', () => { if (!document.hidden) minute(); Sync.now(); });
     snapshot(TODAY).catch(console.error);
-  } catch (e) { console.error(e); $('#main').innerHTML = empty('No se pudo abrir el almacenamiento', 'Ritmo guarda los datos en el navegador. Sal de la navegación privada, cierra otras pestañas de Ritmo y recarga.', btn('reload', 'Recargar')); }
+  } catch (e) {
+    // Si el navegador mezcla archivos de dos versiones, los pide de nuevo una sola vez.
+    if (e instanceof ReferenceError && !sessionStorage.getItem('ritmo-renovado')) { sessionStorage.setItem('ritmo-renovado', '1'); await Promise.all([location.pathname + location.search, ...[...document.scripts].map(x => x.src)].map(u => fetch(u, { cache: 'reload' }).catch(() => 0))); return location.reload(); }
+    console.error(e); $('#main').innerHTML = empty('No se pudo abrir el almacenamiento', 'Ritmo guarda los datos en el navegador. Sal de la navegación privada, cierra otras pestañas de Ritmo y recarga.', btn('reload', 'Recargar')); }
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(console.error);
 });
