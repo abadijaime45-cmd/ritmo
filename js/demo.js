@@ -5,7 +5,7 @@ const EXERCISES = [['Sentadilla', 'strength', 6, 10, 2.5], ['Press de banca', 's
   .map(([name, kind, repMin, repMax, increment], i) => ({ id: 'ex-' + i, name, kind, repMin: repMin || null, repMax: repMax || null, increment: increment || null }));
 // Nombres que se ofrecen al escribir un ejercicio; solo se guardan los que se usan.
 const MAS_EJERCICIOS = { strength: ['Aperturas con mancuernas', 'Abdominales', 'Curl femoral', 'Elevación de gemelos', 'Elevaciones laterales', 'Extensión de cuádriceps', 'Extensión de tríceps en polea', 'Face pull', 'Flexiones', 'Fondos', 'Hip thrust', 'Jalón al pecho', 'Peso muerto rumano', 'Prensa de piernas', 'Press inclinado con mancuernas', 'Press de hombros con mancuernas', 'Remo con mancuerna', 'Remo en polea', 'Sentadilla búlgara', 'Sentadilla goblet', 'Zancadas'], time: ['Plancha lateral', 'Sentadilla isométrica'], cardio: ['Bicicleta', 'Caminar en cinta', 'Elíptica', 'Máquina de remo', 'Natación', 'Saltar la cuerda'] };
-const DAILY = { kind: 'daily' }, WEEK = times => ({ kind: 'perWeek', times }), TOTAL = { kind: 'weekTotal' };
+const DAILY = { kind: 'daily' }, WEEK = times => ({ kind: 'perWeek', times }), TOTAL = { kind: 'weekTotal' }, MONTH = { kind: 'monthTotal' }, TWO = { kind: 'biweekly', times: 1 };
 // Catálogo de hábitos: [icono, nombre, tipo, unidad, salto, categoría, momento, frecuencia, mínimo, meta, ideal, popular]
 const TEMPLATES = [
   ['📖', 'Leer', 'number', 'páginas', 5, 'estudio', 'noche', DAILY, 2, 10, 20, 1],
@@ -44,6 +44,35 @@ const TEMPLATES = [
   ['💬', 'Hablar con alguien querido', 'check', '', 1, 'crecimiento', '', WEEK(3), null, 1, null],
   ['🧹', 'Ordenar la casa', 'duration', 'min', 5, 'crecimiento', '', DAILY, null, 10, null],
   ['💶', 'Apuntar mis gastos', 'check', '', 1, 'crecimiento', 'noche', DAILY, null, 1, null],
+  ['🧖', 'Sauna', 'duration', 'min', 5, 'salud', '', WEEK(2), null, 10, null],
+  ['🪑', 'Cuidar la postura', 'check', '', 1, 'salud', '', DAILY, null, 1, null],
+  ['🤸‍♂️', 'Movilidad', 'duration', 'min', 5, 'ejercicio', '', DAILY, 5, 10, null],
+  ['🪜', 'Subir escaleras', 'check', '', 1, 'ejercicio', '', DAILY, null, 1, null],
+  ['💪', 'Abdominales en casa', 'duration', 'min', 5, 'ejercicio', '', WEEK(3), null, 10, null],
+  ['🌀', 'Foam roller', 'duration', 'min', 5, 'ejercicio', '', WEEK(3), null, 10, null],
+  ['🥩', 'Proteína del día', 'number', 'g', 10, 'nutricion', '', DAILY, null, 100, null],
+  ['🍱', 'Preparar comidas de la semana', 'check', '', 1, 'nutricion', '', WEEK(1), null, 1, null],
+  ['🕗', 'No cenar tarde', 'check', '', 1, 'nutricion', 'noche', DAILY, null, 1, null],
+  ['🍷', 'Día sin alcohol', 'check', '', 1, 'nutricion', 'noche', DAILY, null, 1, null],
+  ['☕', 'Café solo por la mañana', 'check', '', 1, 'nutricion', 'tarde', DAILY, null, 1, null],
+  ['🛋️', 'Siesta corta', 'check', '', 1, 'descanso', 'tarde', WEEK(3), null, 1, null],
+  ['🌅', 'Despertarme a mi hora', 'check', '', 1, 'descanso', 'mañana', DAILY, null, 1, null],
+  ['⏰', 'No posponer la alarma', 'check', '', 1, 'descanso', 'mañana', DAILY, null, 1, null],
+  ['🎧', 'Escuchar un podcast', 'check', '', 1, 'estudio', '', WEEK(3), null, 1, null],
+  ['💡', 'Aprender algo nuevo', 'check', '', 1, 'estudio', '', WEEK(3), null, 1, null],
+  ['🔕', 'Una hora sin distracciones', 'duration', 'min', 15, 'estudio', '', { kind: 'weekdays', days: [0, 1, 2, 3, 4] }, null, 60, null],
+  ['📥', 'Correo al día', 'check', '', 1, 'estudio', '', { kind: 'weekdays', days: [0, 1, 2, 3, 4] }, null, 1, null],
+  ['🤫', 'Rato en silencio', 'duration', 'min', 5, 'espiritualidad', '', DAILY, null, 10, null],
+  ['🌬️', 'Respiración', 'duration', 'min', 1, 'crecimiento', '', DAILY, null, 5, null],
+  ['📱', 'Poco tiempo en redes', 'check', '', 1, 'crecimiento', 'noche', DAILY, null, 1, null],
+  ['📝', 'Planear el día siguiente', 'check', '', 1, 'crecimiento', 'noche', DAILY, null, 1, null],
+  ['📈', 'Invertir', 'number', 'pesos', 500, 'crecimiento', '', MONTH, null, 1000, null],
+  ['🐖', 'Ahorrar', 'number', 'pesos', 100, 'crecimiento', '', TOTAL, null, 500, null],
+  ['🎁', 'Dar un regalo', 'check', '', 1, 'crecimiento', '', TWO, null, 1, null],
+  ['🛏️', 'Tender la cama', 'check', '', 1, 'crecimiento', 'mañana', DAILY, null, 1, null],
+  ['📞', 'Llamar a la familia', 'check', '', 1, 'crecimiento', '', WEEK(1), null, 1, null],
+  ['🍻', 'Plan con amigos', 'check', '', 1, 'crecimiento', '', WEEK(1), null, 1, null],
+  ['❤️', 'Tiempo con mi pareja', 'check', '', 1, 'crecimiento', '', WEEK(2), null, 1, null],
   ['🎯', 'Cómo ha ido el día', 'rating', '', 1, 'crecimiento', 'noche', DAILY, null, 6, null]
 ].map(([icon, name, type, unit, step, categoryId, moment, freq, min, target, ideal, pop]) => ({ icon, name, type, unit, step, categoryId, moment, freq, goals: { min, target, ideal }, ...(type === 'rating' ? { scale: name === 'Cómo ha ido el día' ? 10 : 5 } : {}), pop: !!pop }));
 function habitFromTemplate(t, id, date, order) {

@@ -42,6 +42,8 @@ function freqText(f) {
   if (f.kind === 'daily') return 'Cada día';
   if (f.kind === 'weekdays') return f.days.length === 7 ? 'Cada día' : f.days.slice().sort().join() === '0,1,2,3,4' ? 'De lunes a viernes' : cap(f.days.slice().sort().map(d => DIAS[d].slice(0, 3)).join(', '));
   if (f.kind === 'weekTotal') return 'Total de la semana';
+  if (f.kind === 'monthTotal') return 'Total del mes';
+  if (f.kind === 'biweekly') return (f.times === 1 ? 'Una vez' : f.times + ' veces') + ' cada dos semanas';
   if (f.kind === 'interval') return 'Cada ' + f.every + ' días';
   return plural(f.times, 'vez', 'veces') + (f.kind === 'perWeek' ? ' por semana' : ' al mes');
 }
@@ -50,6 +52,7 @@ const isNum = h => ['number', 'counter', 'duration', 'percent'].includes(h.type)
 function planText(h, c = cfg(h)) {
   const f = c.freq, amt = isNum(h) ? fmt(c.goals.target) + ' ' + (h.unit || '') : h.type === 'list' ? plural(c.goals.target, 'paso', 'pasos') : h.type === 'rating' ? 'nota del 1 al ' + (h.scale || 10) : '';
   if (f.kind === 'weekTotal') return amt.trim() + ' a la semana';
+  if (f.kind === 'monthTotal') return amt.trim() + ' al mes';
   if (f.kind === 'perWeek') return plural(f.times, 'día', 'días') + ' por semana' + (amt ? ', ' + amt.trim() + (isNum(h) ? ' cada vez' : '') : '');
   if (!amt) return freqText(f);
   return f.kind === 'daily' || (f.kind === 'weekdays' && f.days.length === 7) ? cap(amt.trim()) + (isNum(h) ? ' al día' : ', todos los días') : cap(amt.trim()) + ', ' + freqText(f).toLowerCase();
@@ -57,7 +60,8 @@ function planText(h, c = cfg(h)) {
 const planHtml = (h, c) => esc(planText(h, c));
 const colorOf = id => `--c:var(--s${Number(category(id).color) || 0})`;
 const bubble = (h, cls = '') => `<span class="em ${cls}" style="${colorOf(h.categoryId)}" aria-hidden="true">${esc(h.icon || '•')}</span>`;
-const streakText = (n, unit) => plural(n, ...({ day: ['día', 'días'], week: ['semana', 'semanas'], month: ['mes', 'meses'] })[unit]);
+const streakText = (n, unit) => plural(n, ...({ day: ['día', 'días'], week: ['semana', 'semanas'], biweek: ['quincena', 'quincenas'], month: ['mes', 'meses'] })[unit]);
+const THIS = { week: 'esta semana', biweek: 'en estas dos semanas', month: 'este mes' };
 const LEVELS = { none: 'Sin registrar', partial: 'Empezado', min: 'Mínimo cumplido', target: 'Meta cumplida', ideal: 'Ideal alcanzado', rest: 'Descanso' };
 
 function toast(text, undo, bad) {

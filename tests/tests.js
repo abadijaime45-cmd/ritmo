@@ -97,6 +97,17 @@
     eq(L.periodProgress(h, i, T, T), { done: 10, quota: 70, unit: 'week', sum: true }); eq(L.streak(h, i, T), { current: 0, best: 1, unit: 'week' }); eq(L.compliance([h], i, '2026-12-07', T, T).expected, 2);
     const d = H({ kind: 'weekTotal' }, '2026-12-19', { target: 70 }); eq(L.units(d, E({ '2026-12-20': 20 }, d), T)[0].state, 'done'); eq(L.validateHabit(h), []); eq(L.validateHabit({ ...h, type: 'check' }).length, 1);
   });
+  test('total mensual: suma, mes en curso y prorrateo', () => {
+    const h = H({ kind: 'monthTotal' }, '2026-10-01', { min: null, target: 5000, ideal: null }), i = E({ '2026-10-03': 2500, '2026-10-30': 2500, '2026-11-30': 4999, '2026-12-01': 100 }, h);
+    eq(L.units(h, i, T).map(u => [u.unit, u.state, u.count]), [['month', 'done', 5000], ['month', 'missed', 4999], ['month', 'pending', 100]]);
+    eq(L.periodProgress(h, i, T, T), { done: 100, quota: 5000, unit: 'month', sum: true }); eq(L.validateHabit(h), []); eq(L.validateHabit({ ...h, type: 'check' }).length, 1);
+    const d = H({ kind: 'monthTotal' }, '2026-11-16', { target: 3000 }); eq(L.units(d, E({ '2026-11-20': 1500 }, d), T)[0].state, 'done');
+  });
+  test('cada dos semanas: cualquier día de la quincena vale', () => {
+    const h = H({ kind: 'biweekly', times: 1 }, '2026-11-09', { target: 1 }), i = E({ '2026-11-22': 1, '2026-12-10': 1 }, h);
+    eq(L.units(h, i, '2026-12-20').map(u => u.state), ['done', 'missed', 'done']); eq(L.units(h, i, '2026-12-23').map(u => u.state), ['done', 'missed', 'done', 'pending']);
+    eq(L.streak(h, i, '2026-12-20'), { current: 1, best: 1, unit: 'biweek' }); eq(L.periodProgress(h, i, '2026-12-18', '2026-12-20'), { done: 1, quota: 1, unit: 'biweek' }); eq(L.validateHabit(h), []);
+  });
   test('nota: límite de la escala y nota mínima', () => {
     const h = { ...H(daily, T, { target: 3 }, 'rating'), scale: 5 }; eq(L.validateHabit(h), []); eq([2, 3, 5].map(v => L.isDone(h, T, E({ [T]: v }, h))), [false, true, true]);
     eq(L.validateHabit({ ...h, scale: 7 }).length, 1); eq(L.validateHabit({ ...H(daily, T, { target: 6 }, 'rating'), scale: 5 }).length, 1);

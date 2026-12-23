@@ -27,10 +27,18 @@
 
   /* ---------- Hábitos ---------- */
   const TYPES = ['check', 'number', 'counter', 'duration', 'percent', 'list', 'workout', 'rating'];
-  const FREQS = ['daily', 'weekdays', 'perWeek', 'perMonth', 'interval', 'weekTotal'];
-  // weekTotal: las metas se comparan con la suma de lunes a domingo, repartida como se quiera.
-  const isTotal = f => f.kind === 'weekTotal', isWeek = f => f.kind === 'perWeek' || isTotal(f);
-  const isQuota = f => isWeek(f) || f.kind === 'perMonth';
+  const FREQS = ['daily', 'weekdays', 'perWeek', 'perMonth', 'interval', 'weekTotal', 'monthTotal', 'biweekly'];
+  // weekTotal y monthTotal: la meta se compara con la suma de la semana o del mes, repartida como se quiera.
+  const isTotal = f => f.kind === 'weekTotal' || f.kind === 'monthTotal';
+  const PERIOD = { perWeek: 'week', weekTotal: 'week', biweekly: 'biweek', perMonth: 'month', monthTotal: 'month' };
+  const isQuota = f => !!PERIOD[f.kind];
+  // Semana, quincena o mes que contiene la fecha. Las quincenas se cuentan desde la semana en que empezó el hábito.
+  function span(h, f, date) {
+    const unit = PERIOD[f.kind]; if (unit === 'month') return { unit, a: D.monthStart(date), b: D.monthEnd(date) };
+    let a = D.weekStart(date); if (unit === 'week') return { unit, a, b: D.weekEnd(date) };
+    if (Math.abs(D.diff(D.weekStart(h.startDate), a) / 7) % 2 === 1) a = D.add(a, -7);
+    return { unit, a, b: D.add(a, 13) };
+  }
   const MAX_REST = 3; // descansos por hábito y mes
   const entryId = (habitId, date) => habitId + '|' + date;
 
@@ -107,26 +115,25 @@
         }
         continue;
       }
-      const week = isWeek(s.freq);
-      let p = week ? D.weekStart(s.from) : D.monthStart(s.from);
+      let p = span(h, s.freq, s.from).a;
       const last = s.to ? minK(s.to, today) : today;
       while (p <= last) {
-        const pEnd = week ? D.weekEnd(p) : D.monthEnd(p), all = D.range(p, pEnd);
+        const { unit, b: pEnd } = span(h, s.freq, p), all = D.range(p, pEnd);
         const act = all.filter(d => d >= s.from && (!s.to || d <= s.to) && isActive(h, d));
         if (isTotal(s.freq)) {
-          const need = (s.goals.min || s.goals.target) * act.length / 7, open = act.some(d => d >= today);
+          const need = (s.goals.min || s.goals.target) * act.length / all.length, open = act.some(d => d >= today);
           const sum = act.reduce((t, d) => { const e = d <= today && idx.get(entryId(h.id, d)); return t + (e && !e.rest ? Number(e.value) || 0 : 0); }, 0);
           const state = !act.length ? 'neutral' : sum + 1e-9 >= need ? 'done' : open ? 'pending' : 'missed';
-          out.push({ unit: 'week', key: minK(act.length ? act[act.length - 1] : pEnd, today), state, expected: state === 'done' || state === 'missed' ? 1 : 0, done: state === 'done' ? 1 : 0, count: sum, quota: need });
-          p = D.add(p, 7); continue;
+          out.push({ unit, key: minK(act.length ? act[act.length - 1] : pEnd, today), state, expected: state === 'done' || state === 'missed' ? 1 : 0, done: state === 'done' ? 1 : 0, count: sum, quota: need });
+          p = D.add(pEnd, 1); continue;
         }
         const n = act.filter(d => d <= today && isDone(h, d, idx)).length;
         const quota = Math.min(act.length, act.length === all.length ? s.freq.times : Math.round(s.freq.times * act.length / all.length));
         const left = act.filter(d => d > today || (d === today && !isDone(h, d, idx))).length;
         const done = Math.min(n, quota), expected = Math.max(done, quota - left);
         const state = !quota ? 'neutral' : done >= quota ? 'done' : expected > done ? 'missed' : 'pending';
-        out.push({ unit: week ? 'week' : 'month', key: minK(act.length ? act[act.length - 1] : pEnd, today), state, expected, done, count: n, quota });
-        p = week ? D.add(p, 7) : D.addMonths(p, 1);
+        out.push({ unit, key: minK(act.length ? act[act.length - 1] : pEnd, today), state, expected, done, count: n, quota });
+        p = D.add(pEnd, 1);
       }
     }
     if (idx.cache) idx.cache.set(ck, out);
@@ -138,7 +145,7 @@
     return { expected, done, rate: expected ? done / expected : null };
   }
   function streak(h, idx, today) {
-    const us = units(h, idx, today), unit = us.length ? us[us.length - 1].unit : (isQuota(currentConfig(h).freq) ? (isWeek(currentConfig(h).freq) ? 'week' : 'month') : 'day');
+    const us = units(h, idx, today), unit = us.length ? us[us.length - 1].unit : PERIOD[currentConfig(h).freq.kind] || 'day';
     let cur = 0, best = 0;
     us.filter(u => u.unit === unit).forEach(u => {
       if (u.state === 'done') best = Math.max(best, ++cur); else if (u.state === 'missed') cur = 0;
@@ -147,9 +154,9 @@
   }
   function periodProgress(h, idx, date, today) {
     const c = configAt(h, date), f = c.freq; if (!isQuota(f)) return null;
-    const a = isWeek(f) ? D.weekStart(date) : D.monthStart(date), b = isWeek(f) ? D.weekEnd(date) : D.monthEnd(date);
-    if (isTotal(f)) return { done: total(h, idx, a, minK(b, today)), quota: c.goals.target, unit: 'week', sum: true };
-    return { done: D.range(a, minK(b, today)).filter(d => isDone(h, d, idx)).length, quota: f.times, unit: f.kind === 'perWeek' ? 'week' : 'month' };
+    const { unit, a, b } = span(h, f, date);
+    if (isTotal(f)) return { done: total(h, idx, a, minK(b, today)), quota: c.goals.target, unit, sum: true };
+    return { done: D.range(a, minK(b, today)).filter(d => isDone(h, d, idx)).length, quota: f.times, unit };
   }
   // Las cuotas flexibles suman si se hacen, pero no restan el día en que no se hacen.
   function dayStats(habits, idx, date) {
@@ -184,7 +191,7 @@
     if (g.ideal && g.ideal < g.target) err.push('El ideal no puede ser menor que la meta.');
     if (h.type === 'rating' && ![5, 10].includes(h.scale)) err.push('Elige si puntúas de 1 a 5 o de 1 a 10.');
     if (h.type === 'rating' && Math.max(g.target, g.ideal || 0) > (h.scale || 10)) err.push('La nota no puede pasar de ' + (h.scale || 10) + '.');
-    if (isTotal(f) && !['number', 'counter', 'duration'].includes(h.type)) err.push('El total de la semana solo sirve para cantidades y minutos.');
+    if (isTotal(f) && !['number', 'counter', 'duration'].includes(h.type)) err.push('El total de la semana o del mes solo sirve para cantidades y minutos.');
     if (h.type === 'percent' && Math.max(g.target, g.ideal || 0) > 100) err.push('Un porcentaje no puede pasar de 100.');
     if (h.type === 'list' && !(h.items || []).length) err.push('Añade al menos una actividad a la lista.');
     if (h.type === 'list' && g.target > (h.items || []).length) err.push('La meta supera el número de actividades de la lista.');
@@ -192,6 +199,7 @@
     if (f.kind === 'weekdays' && !(f.days || []).length) err.push('Elige al menos un día de la semana.');
     if (f.kind === 'perWeek' && !(f.times >= 1 && f.times <= 7)) err.push('Las veces por semana van de 1 a 7.');
     if (f.kind === 'perMonth' && !(f.times >= 1 && f.times <= 28)) err.push('Las veces al mes van de 1 a 28.');
+    if (f.kind === 'biweekly' && !(f.times >= 1 && f.times <= 14)) err.push('Las veces cada dos semanas van de 1 a 14.');
     if (f.kind === 'interval' && !(f.every >= 2 && f.every <= 365)) err.push('El intervalo va de 2 a 365 días.');
     return err;
   }
@@ -284,7 +292,7 @@
   function badges(s, idx, today) {
     let done = 0; const by = new Map(s.habits.map(h => [h.id, h]));
     idx.forEach(e => { const h = by.get(e.habitId); if (h && DONE[levelOf(h, e.date, e)]) done++; });
-    const best = Math.max(0, ...s.habits.map(h => { const k = streak(h, idx, today); return k.unit === 'day' ? k.best : k.unit === 'week' ? k.best * 7 : k.best * 30; }));
+    const best = Math.max(0, ...s.habits.map(h => { const k = streak(h, idx, today); return k.unit === 'day' ? k.best : k.best * { week: 7, biweek: 14, month: 30 }[k.unit]; }));
     const wk = s.workouts.filter(w => w.status === 'done').length;
     return [
       ['Primer paso', 'Registra un hábito', done, 1], ['Una semana', 'Racha equivalente a 7 días', best, 7],

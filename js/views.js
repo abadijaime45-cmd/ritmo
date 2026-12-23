@@ -15,11 +15,11 @@ function habitRow(h, date) {
   const e = IDX.get(Logic.entryId(h.id, date)), v = e && !e.rest ? Number(e.value) || 0 : 0, l = Logic.levelOf(h, date, e), g = Logic.configAt(h, date).goals;
   const pp = Logic.periodProgress(h, IDX, date, TODAY), sum = pp && pp.sum, done = sum ? pp.done >= pp.quota : Logic.isDone(h, date, IDX), numeric = isNum(h), d = { id: h.id }, bits = [];
   if (l === 'rest') bits.push('Descanso');
-  else if (sum) bits.push(`<b>${fmt(pp.done)}</b> de ${fmt(pp.quota)} ${esc(h.unit)} esta semana`, v ? 'hoy ' + fmt(v) : '');
+  else if (sum) bits.push(`<b>${fmt(pp.done)}</b> de ${fmt(pp.quota)} ${esc(h.unit)} ${THIS[pp.unit]}`, v ? 'hoy ' + fmt(v) : '');
   else if (numeric) bits.push(`<b>${fmt(v)}</b> de ${fmt(g.target)} ${esc(h.unit)}`, l === 'min' ? 'mínimo hecho' : l === 'ideal' ? '¡ideal!' : '');
   else if (h.type === 'list') bits.push(`${v} de ${g.target}`);
   else if (h.type === 'rating') bits.push(v ? `Nota: <b>${fmt(v)}</b> de ${h.scale}` : 'Ponle una nota');
-  if (pp && !sum) bits.push(`${pp.done} de ${pp.quota} ${pp.unit === 'week' ? 'esta semana' : 'este mes'}`);
+  if (pp && !sum) bits.push(`${pp.done} de ${pp.quota} ${THIS[pp.unit]}`);
   if (e && e.note) bits.push('con nota escrita');
   const ctl = h.type === 'workout' && !done ? btn('startAny', 'Entrenar', { cls: 'btn small' }) : numeric ? ib('step', 'minus', 'Restar ' + fmt(h.step) + ' a ' + h.name, { ...d, n: -1 }, 'round') + ib('step', 'plus', 'Sumar ' + fmt(h.step) + ' a ' + h.name, { ...d, n: 1 }, 'round plus') : '';
   return `<li class="habit ${done ? 'done' : ''}" style="${colorOf(h.categoryId)}"><button type="button" class="hname" data-act="entry" data-id="${esc(h.id)}">${bubble(h)}<span><strong>${esc(h.name)}</strong><small>${bits.filter(Boolean).join(' · ') || (done ? 'Hecho' : 'Toca el círculo al hacerlo')}</small></span></button>
@@ -35,7 +35,7 @@ V.hoy = () => {
   const date = ui.date || TODAY, list = sorted(S.habits.filter(h => Logic.isScheduled(h, date)));
   const fixed = list.filter(h => !Logic.isQuota(Logic.configAt(h, date).freq) && Logic.level(h, date, IDX) !== 'rest'), ok = fixed.filter(h => Logic.isDone(h, date, IDX)).length, left = fixed.length - ok;
   const j = S.journal.find(x => x.id === date), hr = new Date().getHours(), hi = hr < 6 ? 'Buenas noches' : hr < 13 ? 'Buenos días' : hr < 21 ? 'Buenas tardes' : 'Buenas noches';
-  const flex = list.filter(h => Logic.isQuota(Logic.configAt(h, date).freq)), groups = [['mañana', 'Por la mañana'], ['tarde', 'Por la tarde'], ['noche', 'Por la noche'], ['', 'A cualquier hora']].map(([k, t]) => [t, list.filter(h => !flex.includes(h) && (h.moment || '') === k)]).concat([['A lo largo de la semana', flex]]).filter(x => x[1].length);
+  const flex = list.filter(h => Logic.isQuota(Logic.configAt(h, date).freq)), groups = [['mañana', 'Por la mañana'], ['tarde', 'Por la tarde'], ['noche', 'Por la noche'], ['', 'A cualquier hora']].map(([k, t]) => [t, list.filter(h => !flex.includes(h) && (h.moment || '') === k)]).concat([['Sin día fijo', flex]]).filter(x => x[1].length);
   const msg = !fixed.length ? ['Hoy vas a tu aire', 'Solo tienes hábitos sin día fijo.'] : !left ? ['¡Todo hecho!', 'Has cumplido lo de este día.'] : ok ? [left === 1 ? 'Te queda 1' : 'Te quedan ' + left, 'Vas bien. El mínimo también cuenta.'] : ['Empieza por el más fácil', plural(left, 'hábito', 'hábitos') + ' para este día.'];
   return `${head(date === TODAY ? hi + (yo() ? ', ' + esc(yo().name) : '') : cap(long(date)), date === TODAY ? cap(long(date)) : 'Estás viendo un día anterior. Puedes corregirlo.', `${date !== TODAY ? btn('goToday', 'Volver a hoy') : ''}${pager('day', short(date), date < TODAY)}`)}
   <div class="cols"><section>
@@ -99,7 +99,7 @@ const MEASURE = [['check', '✓', 'Sí o no', 'Lo hice o no lo hice'], ['number'
 const stepper = (name, v, by, label) => `<span class="stepper">${ib('bump', 'minus', 'Menos ' + label, { name, by: -by }, 'round')}<input name="${name}" value="${esc(String(v == null ? '' : v).replace('.', ','))}" inputmode="decimal" autocomplete="off" aria-label="${label}">${ib('bump', 'plus', 'Más ' + label, { name, by }, 'round')}</span>`;
 function habitForm(h, preset) {
   const c = cfg(h), g = c.goals, f = c.freq, isNew = !habit(h.id), locked = !isNew && S.entries.some(e => e.habitId === h.id), N = 'inputmode="decimal" autocomplete="off"';
-  const type = h.type === 'counter' ? 'number' : h.type, period = f.kind === 'weekTotal' || f.kind === 'perWeek' ? 'week' : f.kind === 'perMonth' || f.kind === 'interval' ? 'other' : 'day', days = f.kind === 'weekdays' ? f.days : [0, 1, 2, 3, 4, 5, 6];
+  const type = h.type === 'counter' ? 'number' : h.type, period = f.kind === 'weekTotal' || f.kind === 'perWeek' ? 'week' : ['perMonth', 'interval', 'monthTotal', 'biweekly'].includes(f.kind) ? 'other' : 'day', days = f.kind === 'weekdays' ? f.days : [0, 1, 2, 3, 4, 5, 6];
   const radio = (name, v, cur, t, cls = 'chip') => `<label class="${cls}"><input type="radio" name="${name}" value="${v}" ${v === cur ? 'checked' : ''}>${t}</label>`;
   dialog(isNew ? 'Diseña tu hábito' : 'Cambiar hábito', `<form data-form="habit" data-id="${esc(h.id)}" class="form design" novalidate>
   <section><h3>1. ¿Qué quieres hacer?</h3><div class="two narrow">${field('Icono', input('icon', h.icon, 'maxlength="4"'))}${field('Nombre', input('name', h.name, 'maxlength="60" placeholder="Por ejemplo, leer"'))}</div></section>
@@ -110,7 +110,7 @@ function habitForm(h, preset) {
   <section><h3>3. ¿Cuánto y cuándo?</h3>
     <div class="chips big">${radio('period', 'day', period, 'Al día')}${radio('period', 'week', period, 'A la semana')}${radio('period', 'other', period, 'Otra')}</div>
     <div data-if="week-num" class="chips">${radio('wk', 'total', f.kind === 'perWeek' ? 'times' : 'total', 'Un total, repartido como quiera')}${radio('wk', 'times', f.kind === 'perWeek' ? 'times' : 'total', 'Unos días a la semana')}</div>
-    <div data-if="other" class="two">${field('Se repite', `<select name="otherKind">${opts([['perMonth', 'Varias veces al mes'], ['interval', 'Cada varios días']], f.kind)}</select>`)}</div>
+    <div data-if="other" class="two">${field('Se repite', `<select name="otherKind">${opts([['monthTotal', 'Un total al mes'], ['perMonth', 'Varias veces al mes'], ['biweekly', 'Cada dos semanas'], ['interval', 'Cada varios días']], period === 'other' ? f.kind : 'perMonth')}</select>`)}</div>
     <div data-if="amount" class="amount"><span data-t="target"></span>${stepper('target', g.target, h.step || 1, 'cantidad')}<input name="unit" value="${esc(h.unit)}" maxlength="20" placeholder="páginas" aria-label="Unidad"></div>
     <div data-if="times" class="amount"><span data-t="times"></span>${stepper('times', f.times || 3, 1, 'veces')}</div>
     <div data-if="every" class="amount"><span>Cada cuántos días</span>${stepper('every', f.every || 2, 1, 'días')}</div>
@@ -132,7 +132,7 @@ function readHabit(f) {
   const simple = type === 'check' || type === 'workout', lv = !simple && type !== 'rating' && type !== 'list', numeric = lv && type !== 'percent';
   const goals = simple ? { min: null, target: 1, ideal: null } : { min: lv ? num(t('min')) || null : null, target: num(t('target')) || 0, ideal: lv ? num(t('ideal')) || null : null };
   const days = [...f.querySelectorAll('[name=day]:checked')].map(x => Number(x.value)), old = cfg(base).freq, every = int('every'), p = E.period.value, times = int('times');
-  const freq = p === 'day' ? (days.length === 7 ? { kind: 'daily' } : { kind: 'weekdays', days }) : p === 'week' ? (numeric && E.wk.value === 'total' ? { kind: 'weekTotal' } : { kind: 'perWeek', times }) : t('otherKind') === 'perMonth' ? { kind: 'perMonth', times } : { kind: 'interval', every, anchor: isNew ? start : old.kind === 'interval' && old.every === every ? old.anchor : TODAY };
+  const freq = p === 'day' ? (days.length === 7 ? { kind: 'daily' } : { kind: 'weekdays', days }) : p === 'week' ? (numeric && E.wk.value === 'total' ? { kind: 'weekTotal' } : { kind: 'perWeek', times }) : t('otherKind') === 'monthTotal' ? { kind: 'monthTotal' } : t('otherKind') !== 'interval' ? { kind: t('otherKind'), times } : { kind: 'interval', every, anchor: isNew ? start : old.kind === 'interval' && old.every === every ? old.anchor : TODAY };
   const h = { ...base, icon: t('icon'), name: t('name'), categoryId: t('categoryId'), moment: t('moment'), type: type === 'number' && base.type === 'counter' ? 'counter' : type, items, reminder: t('reminder'), startDate: start, unit: type === 'duration' ? 'min' : type === 'percent' ? '%' : type === 'number' ? t('unit') : '', step: num(t('step')) || 1 };
   if (type === 'rating') h.scale = Number(E.scale.value); else delete h.scale;
   return { h, freq, goals, isNew };
@@ -143,12 +143,12 @@ function syncHabitForm(f, changed) {
     E.target.value = { number: 10, duration: 15, rating: E.scale.value === '10' ? 6 : 3, list: 1, percent: 100 }[type] || 1; E.min.value = ''; E.ideal.value = ''; E.step.value = type === 'duration' ? 5 : 1; f.lastType = type;
   }
   if (changed === 'scale') E.target.value = E.scale.value === '10' ? 6 : 3;
-  const p = E.period.value, numeric = ['number', 'duration'].includes(type), total = p === 'week' && numeric && E.wk.value === 'total', month = p === 'other' && E.otherKind.value === 'perMonth';
-  const show = { rating: type === 'rating', list: type === 'list', 'week-num': p === 'week' && numeric, other: p === 'other', amount: !['check', 'workout'].includes(type), levels: numeric || type === 'percent', days: p === 'day', times: (p === 'week' && !total) || month, every: p === 'other' && !month };
+  const p = E.period.value, numeric = ['number', 'duration'].includes(type), ok = E.otherKind.value, monthSum = p === 'other' && ok === 'monthTotal', total = monthSum || (p === 'week' && numeric && E.wk.value === 'total'), times = p === 'other' && (ok === 'perMonth' || ok === 'biweekly');
+  const show = { rating: type === 'rating', list: type === 'list', 'week-num': p === 'week' && numeric, other: p === 'other', amount: !['check', 'workout'].includes(type), levels: numeric || type === 'percent', days: p === 'day', times: (p === 'week' && !total) || times, every: p === 'other' && ok === 'interval' };
   f.querySelectorAll('[data-if]').forEach(e => { e.hidden = !show[e.dataset.if]; });
   E.unit.hidden = type !== 'number'; f.querySelector('[data-if=amount] .stepper').dataset.u = type === 'duration' ? 'min' : type === 'percent' ? '%' : '';
-  f.querySelector('[data-t=target]').textContent = type === 'rating' ? 'Cuenta como hecho desde' : type === 'list' ? 'Pasos que bastan' : total ? 'En toda la semana' : p === 'day' ? 'Cada día' : 'Cada vez';
-  f.querySelector('[data-t=times]').textContent = month ? 'Veces al mes' : 'Días a la semana';
+  f.querySelector('[data-t=target]').textContent = type === 'rating' ? 'Cuenta como hecho desde' : type === 'list' ? 'Pasos que bastan' : monthSum ? 'En todo el mes' : total ? 'En toda la semana' : p === 'day' ? 'Cada día' : 'Cada vez';
+  f.querySelector('[data-t=times]').textContent = !times ? 'Días a la semana' : ok === 'biweekly' ? 'Veces en dos semanas' : 'Veces al mes';
   const { h, freq, goals } = readHabit(f), bad = freq.kind === 'weekdays' && !freq.days.length;
   f.querySelector('.plan').innerHTML = bad ? 'Elige al menos un día.' : `Tu plan: <strong>${esc(h.name || 'tu hábito')}</strong>, ${planHtml(h, { freq, goals }).replace(/^./, c => c.toLowerCase())}.`;
 }
