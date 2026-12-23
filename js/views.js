@@ -32,14 +32,14 @@ function ring(done, total) {
 }
 V.hoy = () => {
   if (!S.habits.length) return V.inicio();
-  const date = ui.date || TODAY, list = sorted(S.habits.filter(h => Logic.isScheduled(h, date)));
+  const date = ui.date || TODAY, list = sorted(S.habits.filter(h => Logic.isScheduled(h, date))), mine = activeHabits(), first = mine.map(h => h.startDate).sort()[0];
   const fixed = list.filter(h => !Logic.isQuota(Logic.configAt(h, date).freq) && Logic.level(h, date, IDX) !== 'rest'), ok = fixed.filter(h => Logic.isDone(h, date, IDX)).length, left = fixed.length - ok;
   const j = S.journal.find(x => x.id === date), hr = new Date().getHours(), hi = hr < 6 ? 'Buenas noches' : hr < 13 ? 'Buenos días' : hr < 21 ? 'Buenas tardes' : 'Buenas noches';
   const flex = list.filter(h => Logic.isQuota(Logic.configAt(h, date).freq)), groups = [['mañana', 'Por la mañana'], ['tarde', 'Por la tarde'], ['noche', 'Por la noche'], ['', 'A cualquier hora']].map(([k, t]) => [t, list.filter(h => !flex.includes(h) && (h.moment || '') === k)]).concat([['Sin día fijo', flex]]).filter(x => x[1].length);
   const msg = !fixed.length ? ['Hoy vas a tu aire', 'Solo tienes hábitos sin día fijo.'] : !left ? ['¡Todo hecho!', 'Has cumplido lo de este día.'] : ok ? [left === 1 ? 'Te queda 1' : 'Te quedan ' + left, 'Vas bien. El mínimo también cuenta.'] : ['Empieza por el más fácil', plural(left, 'hábito', 'hábitos') + ' para este día.'];
   return `${head(date === TODAY ? hi + (yo() ? ', ' + esc(yo().name) : '') : cap(long(date)), date === TODAY ? cap(long(date)) : 'Estás viendo un día anterior. Puedes corregirlo.', `${date !== TODAY ? btn('goToday', 'Volver a hoy') : ''}${pager('day', short(date), date < TODAY)}`)}
   <div class="cols"><section>
-    ${list.length ? `<div class="hero">${ring(ok, fixed.length)}<div><h2>${msg[0]}</h2><p>${msg[1]}</p></div></div>` : empty('Día libre', 'Ningún hábito toca este día.', '<a class="btn primary" href="#habitos">Elegir hábitos</a>')}
+    ${list.length ? `<div class="hero">${ring(ok, fixed.length)}<div><h2>${msg[0]}</h2><p>${msg[1]}</p></div></div>` : first && first > date ? empty('Empiezas el ' + dt(first, { day: 'numeric', month: 'long' }), `Ya tienes ${plural(mine.length, 'hábito preparado', 'hábitos preparados')}. Aparecerán aquí ese día.`, '<a class="btn primary" href="#habitos">Ver mis hábitos</a>') : empty('Día libre', 'Ningún hábito toca este día.', '<a class="btn primary" href="#habitos">Elegir hábitos</a>')}
     ${groups.map(([t, l]) => `${groups.length > 1 ? `<h2 class="gh">${t}</h2>` : ''}<ul class="habits">${l.map(h => habitRow(h, date)).join('')}</ul>`).join('')}
   </section><aside>${moodCard(date, j)}${date === TODAY ? sideToday() : ''}</aside></div>`;
 };
@@ -90,7 +90,7 @@ V.habitos = () => {
   }
   const l = sorted(S.habits).filter(h => (ui.hState === 'archived') === !!h.archivedAt), ws = D.weekStart(TODAY);
   return `${top}<ul class="habits">${l.map(h => { const paused = (h.pauses || []).some(p => !p.to), k = Logic.streak(h, IDX, TODAY);
-    return `<li class="habit" style="${colorOf(h.categoryId)}"><button type="button" class="hname" data-act="habitInfo" data-id="${esc(h.id)}">${bubble(h)}<span><strong>${esc(h.name)}</strong><small>${planHtml(h)}${h.archivedAt ? ' · archivado' : paused ? ' · en pausa' : k.current > 1 ? ' · racha de ' + streakText(k.current, k.unit) : ''}</small></span></button>
+    return `<li class="habit" style="${colorOf(h.categoryId)}"><button type="button" class="hname" data-act="habitInfo" data-id="${esc(h.id)}">${bubble(h)}<span><strong>${esc(h.name)}</strong><small>${planHtml(h)}${h.startDate > TODAY ? ' · empieza el ' + short(h.startDate) : ''}${h.archivedAt ? ' · archivado' : paused ? ' · en pausa' : k.current > 1 ? ' · racha de ' + streakText(k.current, k.unit) : ''}</small></span></button>
     <div class="ctl">${ui.order ? ib('move', 'up', 'Subir ' + h.name, { id: h.id, n: -1 }) + ib('move', 'down', 'Bajar ' + h.name, { id: h.id, n: 1 }) : btn('editHabit', 'Cambiar', { cls: 'btn small', d: { id: h.id } })}</div>
     <div class="days" aria-hidden="true">${D.range(ws, D.add(ws, 6)).map((d, i) => `<span class="${d > TODAY || !Logic.isScheduled(h, d) ? 'off' : Logic.isDone(h, d, IDX) ? 'ok' : ''}">${DIAS[i][0].toUpperCase()}</span>`).join('')}</div></li>`; }).join('') || '<li class="muted">No hay ninguno aquí.</li>'}</ul>
   <div class="row">${l.length > 1 ? btn('order', ui.order ? 'Terminar de ordenar' : 'Cambiar el orden', { cls: 'link' }) : ''}${old || ui.hState === 'archived' ? btn('archived', ui.hState === 'archived' ? 'Ver los activos' : 'Ver archivados (' + old + ')', { cls: 'link' }) : ''}${btn('categories', 'Categorías', { cls: 'link' })}</div>`;
