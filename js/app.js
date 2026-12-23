@@ -98,7 +98,9 @@ async function reload() {
     if (!S.exercises.length) EXERCISES.forEach(e => ops.push(['exercises', 'put', e]));
     await DB.write(ops); S = await DB.load();
   }
-  TODAY = D.today(Number(settings().dayEndsAt)); reindex(); theme();
+  TODAY = D.today(Number(settings().dayEndsAt));
+  const water = Logic.waterOps(S, stamp()); if (water.length) { await snapshot('antes-' + Date.now()); await DB.write(water); S = await DB.load(); }
+  reindex(); theme();
 }
 function aiText(notes) {
   const a = D.add(TODAY, -27), L = ['Actúa como apoyo para revisar mis hábitos. Usa solo estos datos, no inventes nada, no des consejos médicos, separa hechos de suposiciones y explica cada sugerencia. Propón como mucho tres cambios pequeños y pregúntame antes de darlos por buenos.', '', `HECHOS REGISTRADOS (${a} a ${TODAY})`];

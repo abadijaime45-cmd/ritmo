@@ -371,6 +371,16 @@
     });
     return ops;
   }
+  // El agua se contaba en 8 vasos y ahora en 2,5 litros. Se convierte también lo registrado, en la misma
+  // proporción, para que cada día conserve su nivel. No toca los hábitos con otra meta.
+  function waterOps(s, at) {
+    const L = v => v == null ? v : v === 5 ? 1.5 : Math.round(v * 31.25) / 100, ops = [];
+    s.habits.filter(h => h.name === 'Beber agua' && h.unit === 'vasos' && h.config.every(c => c.goals.target === 8)).forEach(h => {
+      ops.push(['habits', 'put', { ...h, unit: 'L', step: 0.5, updatedAt: at, config: h.config.map(c => ({ ...c, goals: { min: L(c.goals.min), target: 2.5, ideal: L(c.goals.ideal) } })) }]);
+      s.entries.filter(e => e.habitId === h.id && e.value).forEach(e => ops.push(['entries', 'put', { ...e, value: Math.round(e.value * 31.25) / 100, updatedAt: at }]));
+    });
+    return ops;
+  }
   // Las celdas que empiezan por = + - @ se neutralizan para que una hoja de cálculo no las ejecute.
   const csvCell = v => { let s = String(v == null ? '' : v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",;\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   function csv(s) {
@@ -391,5 +401,5 @@
     return L.concat('END:VCALENDAR', '').join('\r\n');
   }
 
-  root.Logic = { D, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, csv, ics, pct };
+  root.Logic = { D, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, pct };
 })(globalThis);

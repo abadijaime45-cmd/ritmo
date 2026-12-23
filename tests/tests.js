@@ -118,6 +118,13 @@
     eq([c.includes('nueces'), c.includes('rodilla'), c.includes('Correr 5 km'), c.includes('Plancha')], [true, false, true, false]); eq([b.model, b.stream, b.output_config.format.type], ['claude-opus-5-6', true, 'json_schema']);
     const walk = s => { if (s.type === 'object') { eq(s.additionalProperties, false); eq(s.required, Object.keys(s.properties)); Object.values(s.properties).forEach(walk); } if (s.items) walk(s.items); }; Object.values(Ia.SCHEMAS).forEach(walk);
   });
+  test('Agua: de 8 vasos a 2,5 litros sin cambiar el nivel de ningún día', () => {
+    const h = { id: 'a', name: 'Beber agua', type: 'counter', unit: 'vasos', step: 1, config: [{ from: '2026-01-01', freq: { kind: 'daily' }, goals: { min: 5, target: 8, ideal: null } }] };
+    const entries = [1, 4, 5, 7, 8, 10].map(v => ({ id: 'a|' + v, habitId: 'a', date: '2026-01-02', value: v })), ops = Logic.waterOps({ habits: [h, { ...h, id: 'b', config: [{ ...h.config[0], goals: { min: null, target: 6, ideal: null } }] }], entries }, 9);
+    const n = ops[0][2]; eq([ops.length, n.unit, n.config[0].goals.target, ops[5][2].value], [7, 'L', 2.5, 2.5]);
+    eq(ops.slice(1).map(o => Logic.levelOf(n, '2026-01-02', o[2])), entries.map(x => Logic.levelOf(h, '2026-01-02', x)));
+    eq(Logic.waterOps({ habits: [n], entries }, 9), []);
+  });
   test('IA: una charla lleva lo ya hablado', () => { const c = Ia.message('pregunta', P, { goals: [], habits: [], workouts: 0, exercises: [], lifts: [] }, '¿Y mañana?', { pregunta: 'hoy', respuesta: 'arroz' }); eq([c.includes('arroz'), c.includes('NUEVA PREGUNTA'), c.includes('CAMBIOS')], [true, true, false]); });
   test('IA: lee la respuesta aunque llegue a trozos', () => { const got = []; let r = ''; ['event: ping\nda', 'ta: {"type":"ping"}\n\ndata: {"type":"a"', '}\r\n\r\ndata: {"t'].forEach(x => { r = Ia.events(r + x, e => got.push(e.type)); }); eq(got, ['ping', 'a']); eq(r, 'data: {"t'); });
 
