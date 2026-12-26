@@ -128,7 +128,7 @@ Object.assign(F, {
       if (v.habit) ops.push(['habits', 'put', { ...newHabit(), icon: '🥗', name: 'Seguir mi menú', categoryId: S.categories.some(c => c.id === 'nutricion') ? 'nutricion' : newHabit().categoryId }]);
     }
     if (!await save(['plans', 'put', { ...p, data: x, status: 'guardada', date: TODAY }], ...ops)) return;
-    if (p.kind === 'entreno') { ui.gymTab = 'entrenar'; location.hash = 'gimnasio'; toast('Rutinas guardadas. Ya puedes empezar.'); } else { render(true); toast(p.kind === 'comidas' ? 'Menú guardado.' : 'Respuesta guardada.'); }
+    if (p.kind === 'entreno') { ui.gymTab = 'rutinas'; location.hash = 'gimnasio'; toast('Rutinas guardadas. Ya puedes empezar.'); } else { render(true); toast(p.kind === 'comidas' ? 'Menú guardado.' : 'Respuesta guardada.'); }
   }
 });
 document.addEventListener('change', async e => { const d = e.target.dataset; if (d.change !== 'bought') return; const p = S.plans.find(x => x.id === d.id), i = Number(d.i); await put('plans', { ...p, bought: e.target.checked ? (p.bought || []).concat(i) : (p.bought || []).filter(x => x !== i) }); });
