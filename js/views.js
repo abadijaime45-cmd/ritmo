@@ -33,8 +33,8 @@ function ring(done, total) {
 /* Hoy por momentos: primero lo de ahora, abierto; lo demás, plegado si hay muchos hábitos. */
 const MOMENTS = [['mañana', 'Mañana'], ['tarde', 'Tarde'], ['noche', 'Noche']];
 function momentGroups(list, date) {
-  const now = date === TODAY ? Logic.momentAt(new Date().getHours()) : '', quota = h => Logic.isQuota(Logic.configAt(h, date).freq), few = list.length <= 6;
-  const of = k => list.filter(h => (MOMENTS.some(m => m[0] === h.moment) ? h.moment : quota(h) ? 'libre' : 'todo') === k);
+  const now = date === TODAY ? Logic.momentAt(new Date().getHours()) : '', loose = h => { const f = Logic.configAt(h, date).freq; return Logic.isQuota(f) && f.kind !== 'perWeek'; }, few = list.length <= 6;
+  const of = k => list.filter(h => (MOMENTS.some(m => m[0] === h.moment) ? h.moment : loose(h) ? 'libre' : 'todo') === k);
   const all = [...MOMENTS.map(([k, t]) => ({ k, t, now: k === now })), { k: 'todo', t: 'A cualquier hora' }, { k: 'libre', t: 'Sin día fijo' }].map(g => ({ ...g, l: of(g.k) })).filter(g => g.l.length);
   const rank = g => g.now ? 0 : g.k === 'todo' ? 1 : g.k === 'libre' ? 3 : 2;
   if (now) all.sort((a, b) => rank(a) - rank(b));
