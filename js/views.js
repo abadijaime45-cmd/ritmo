@@ -252,7 +252,8 @@ function syncMus() {
   $('#mus-none').hidden = any; document.querySelectorAll('[data-act=mus]').forEach(b => b.setAttribute('aria-pressed', !ui.musQ && ui.mus === b.dataset.v));
 }
 // Lista para elegir, agrupada por músculo. El valor es el nombre: si no se ha usado nunca, se guarda al añadirlo.
-const exOptions = () => GRUPOS.map(([g, t]) => { const l = [...new Set([...CATALOGO.filter(c => c.group === g).map(c => c.name), ...S.exercises.filter(e => groupOf(e) === g).map(e => e.name)])]; return l.length ? `<optgroup label="${t}">${opts(l.map(n => [n, n]))}</optgroup>` : ''; }).join('');
+const exNames = g => [...new Set([...CATALOGO.filter(c => c.group === g).map(c => c.name), ...S.exercises.filter(e => groupOf(e) === g).map(e => e.name)])];
+const exOptions = () => GRUPOS.map(([g, t]) => { const l = exNames(g); return l.length ? `<optgroup label="${t}">${opts(l.map(n => [n, n]))}</optgroup>` : ''; }).join('');
 const LOGF = { strength: [['weight', 'Kilos'], ['reps', 'Repeticiones']], time: [['seconds', 'Segundos']], cardio: [['minutes', 'Minutos'], ['km', 'Kilómetros']] };
 const logRow = (kind, last) => `<div class="lr">${LOGF[kind].map(([k, t]) => `<input name="${k}" inputmode="decimal" autocomplete="off" aria-label="${t}" placeholder="${last && last[k] ? esc(fmt(last[k], 2)) : ''}">`).join('')}</div>`;
 function logForm(name) {
@@ -278,26 +279,31 @@ const MEDIDA = { strength: ['Reps', '8-12', ''], time: ['Segundos', '30-45', ' s
 const findEx = name => { const p = Ia.plain(name).trim(), c = findCat(name), by = q => S.exercises.find(e => Ia.plain(e.name).trim() === q); return by(p) || (c && by(Ia.plain(c.name))); };
 const exKind = name => (findEx(name) || findCat(name) || {}).kind || null;
 // Una fila por ejercicio: se escribe el nombre que se quiera y, si no existe, se crea al guardar.
-function routineRow(i) {
-  const k = uid(), e = i && exOf(i.exerciseId), kind = e ? e.kind : 'strength', m = MEDIDA[kind];
+// Músculos y, debajo, los ejercicios del elegido: un toque lo añade a la rutina y otro lo quita.
+const rowOf = name => [...document.querySelectorAll('#rts .rt')].find(x => { const v = $('[name=ex]', x).value, c = findCat(v); return Ia.plain(c ? c.name : v).trim() === Ia.plain(name).trim(); });
+function syncPick() {
+  const box = $('#pick'); if (!box) return; const g = box.dataset.g || '';
+  box.innerHTML = `<div class="chips" role="group" aria-label="Músculo">${GRUPOS.filter(x => exNames(x[0]).length).map(x => btn('rtMus', x[1], { cls: 'chip', pressed: g === x[0], d: { v: x[0] } })).join('')}</div>${g ? `<div class="picks" role="group" aria-label="Ejercicios de ${groupName(g)}">${exNames(g).map(n => { const on = !!rowOf(n), c = findCat(n); return `<button type="button" data-act="rtPick" data-n="${esc(n)}" aria-pressed="${on}"><span><strong>${esc(n)}</strong>${c ? `<small>${esc(c.en)}</small>` : ''}</span><b aria-hidden="true">${on ? '✓' : '+'}</b></button>`; }).join('')}</div>` : ''}`;
+  const n = document.querySelectorAll('#rts .rt').length; $('#rt-n').textContent = n ? `En tu rutina: ${plural(n, 'ejercicio', 'ejercicios')}` : 'Toca un músculo y elige sus ejercicios.';
+}
+function routineRow(i, name) {
+  const k = uid(), e = i ? exOf(i.exerciseId) : name ? findEx(name) || findCat(name) : null, kind = e ? e.kind : 'strength', m = MEDIDA[kind];
   return `<div class="rt" id="rt-${k}"><div class="rtname"><input name="ex" list="ex-list" value="${e ? esc(e.name) : ''}" maxlength="60" autocomplete="off" placeholder="Escribe o elige uno" aria-label="Ejercicio">${ib('rtDel', 'close', 'Quitar ejercicio', { k })}</div>
-  <select name="pick" aria-label="Elegir ejercicio por músculo"><option value="">Elegir por músculo…</option>${exOptions()}</select>
-  <div class="three">${field('Series', input('sets', i ? i.sets : 3, 'inputmode="numeric"'))}${field(`<span class="rtm">${m[0]}</span>`, input('reps', i && i.reps ? String(i.reps).replace(/\s*(s|min)$/, '') : '', `autocomplete="off" placeholder="${m[1]}"`))}${field('Medida', `<select name="kind" ${e ? 'disabled' : ''}>${opts([['strength', 'Kilos'], ['time', 'Segundos'], ['cardio', 'Minutos']], kind)}</select>`)}</div></div>`;
+  <div class="three">${field('Series', input('sets', i ? i.sets : 3, 'inputmode="numeric"'))}${field(`<span class="rtm">${m[0]}</span>`, input('reps', i && i.reps ? String(i.reps).replace(/\s*(s|min)$/, '') : '', `autocomplete="off" placeholder="${m[1]}"`))}${field('Medida', `<select name="kind" ${i || (name && findEx(name)) ? 'disabled' : ''}>${opts([['strength', 'Kilos'], ['time', 'Segundos'], ['cardio', 'Minutos']], kind)}</select>`)}</div></div>`;
 }
 function syncRoutine(row, typed) {
   if (!row) return; const sel = $('[name=kind]', row), name = $('[name=ex]', row).value;
-  if (typed === 'pick') { const p = $('[name=pick]', row); if (!p.value) return; $('[name=ex]', row).value = p.value; p.value = ''; return syncRoutine(row, 'ex'); }
   if (typed === 'ex') { const k = exKind(name); if (k) sel.value = k; sel.disabled = !!findEx(name); }
-  const m = MEDIDA[sel.value]; $('.rtm', row).textContent = m[0]; $('[name=reps]', row).placeholder = m[1];
+  const m = MEDIDA[sel.value]; $('.rtm', row).textContent = m[0]; $('[name=reps]', row).placeholder = m[1]; if (typed === 'ex') syncPick();
 }
 function routineForm(r, add) {
   const old = S.routines.some(x => x.id === r.id), names = [...new Set([...S.exercises.map(e => e.name), ...CATALOGO.map(c => c.name)])].sort((a, b) => a.localeCompare(b, 'es'));
   dialog(old ? 'Editar rutina' : 'Nueva rutina', `<form data-form="routine" data-id="${esc(r.id)}" class="form" novalidate>${field('Nombre', input('name', r.name, 'maxlength="60" placeholder="Pierna, Día A…"'))}
   <fieldset><legend>Días</legend><div class="chips">${DIAS.map((d, i) => `<label class="chip"><input type="checkbox" name="day" value="${i}" ${r.days.includes(i) ? 'checked' : ''}>${d.slice(0, 3)}</label>`).join('')}</div></fieldset>
-  <fieldset><legend>Ejercicios</legend><datalist id="ex-list">${names.map(n => `<option value="${esc(n)}">${esc((findCat(n) || { en: '' }).en)}</option>`).join('')}</datalist><div id="rts">${r.items.map(routineRow).join('')}${add || !r.items.length ? routineRow() : ''}</div>${btn('rtAdd', 'Añadir otro ejercicio')}</fieldset>
+  <fieldset><legend>Ejercicios</legend><datalist id="ex-list">${names.map(n => `<option value="${esc(n)}">${esc((findCat(n) || { en: '' }).en)}</option>`).join('')}</datalist><div id="pick"></div><p id="rt-n" aria-live="polite"></p><div id="rts">${r.items.map(i => routineRow(i)).join('')}</div>${btn('rtAdd', 'Escribir uno a mano')}</fieldset>
   ${field('Descanso entre series, en segundos', input('rest', r.rest, 'inputmode="numeric"'))}
   <p class="err" role="alert"></p><footer>${old ? btn('deleteRoutine', 'Eliminar', { cls: 'btn danger', d: { id: r.id } }) : ''}${btn('closeDialog', 'Cancelar')}<button class="btn primary">Guardar rutina</button></footer></form>`, true);
-  if (add) { const l = $('#rts .rt:last-child [name=ex]'); l.focus(); l.scrollIntoView({ block: 'center' }); }
+  syncPick(); if (add) $('#pick').scrollIntoView({ block: 'start' });
 }
 function pastForm() {
   dialog('Apuntar un entrenamiento hecho', `<form data-form="past" class="form"><p>Elige qué hiciste y qué día. Después escribes tus series y lo guardas.</p>${field('Qué hiciste', `<select name="routine">${opts([...S.routines.map(r => [r.id, r.name]), ['', 'Otra cosa, sin rutina']], (S.routines.find(r => r.days.includes(D.dow(TODAY))) || S.routines[0] || {}).id)}</select>`)}${field('Qué día', `<input type="date" name="date" value="${TODAY}" max="${TODAY}" required>`)}<p class="err" role="alert"></p><footer>${btn('closeDialog', 'Cancelar')}<button class="btn primary">Continuar</button></footer></form>`);
