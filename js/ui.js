@@ -1,7 +1,7 @@
 /* Estado en memoria, utilidades de interfaz y gráficas. */
 const { D, DIAS } = Logic;
 let S = {}, IDX = new Map(), TODAY = D.today();
-const ui = { date: null, calMode: 'month', calDate: null, gymTab: 'entrenar', range: 28, fCat: '', fHabit: '', fGoal: '', habTab: 'mios', cat: '', hState: 'active', order: false, ia: null, timer: null, exId: '' };
+const ui = { date: null, calMode: 'month', calDate: null, gymTab: 'entrenar', range: 28, fCat: '', fHabit: '', fGoal: '', habTab: 'mios', cat: '', hState: 'active', order: false, ia: null, timer: null, exId: '', mus: 'pecho', musQ: '', progTab: 'habitos', pMus: '' };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');

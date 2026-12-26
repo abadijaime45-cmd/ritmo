@@ -65,6 +65,7 @@ También puedes abrir `http://localhost:5178/tests/`.
 | `js/logic.js` | Reglas: frecuencias, rachas, estadísticas, progresión, copias |
 | `js/db.js` | Almacenamiento y cifrado |
 | `js/sync.js` | Sincronización cifrada |
+| `js/ejercicios.js` | Catálogo de ejercicios por grupo muscular |
 | `js/ia.js` | Reglas del ayudante, comprobación de respuestas y conexión con Claude |
 | `js/ayudante.js` | Pantalla del ayudante |
 | `js/claude.js` | Adaptación para la versión dentro de Claude |
@@ -75,3 +76,7 @@ También puedes abrir `http://localhost:5178/tests/`.
 | `js/demo.js` | Plantillas y datos de demostración |
 | `sw.js` | Funcionamiento sin conexión |
 | `docs/PROPUESTA.md` | Análisis de producto y plan |
+
+## Avisos de los hábitos
+
+La página no puede avisar estando cerrada. En Ajustes (u «Horas de aviso» en Hábitos) se pone hora a cada hábito y se pasan al calendario del teléfono con un archivo `.ics` o con enlaces de Google Calendar. Al cambiar una hora hay que borrar el aviso anterior del calendario.

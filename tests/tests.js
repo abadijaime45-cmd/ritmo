@@ -108,6 +108,16 @@
     eq(L.units(h, i, '2026-12-20').map(u => u.state), ['done', 'missed', 'done']); eq(L.units(h, i, '2026-12-23').map(u => u.state), ['done', 'missed', 'done', 'pending']);
     eq(L.streak(h, i, '2026-12-20'), { current: 1, best: 1, unit: 'biweek' }); eq(L.periodProgress(h, i, '2026-12-18', '2026-12-20'), { done: 1, quota: 1, unit: 'biweek' }); eq(L.validateHabit(h), []);
   });
+  test('progreso por semanas: mejor serie y cambio', () => {
+    const w = (date, ...sets) => ({ id: date, date, status: 'done', items: [{ exerciseId: 'x', sets: sets.map(([weight, reps]) => ({ weight, reps, done: true })) }] });
+    const r = L.exerciseWeeks({ id: 'x', kind: 'strength' }, [w('2026-12-01', [60, 8], [60, 10]), w('2026-12-03', [50, 12]), w('2026-12-08', [62.5, 6]), w('2026-12-22', [62.5, 8]), w('2026-12-29', [62.5, 8])]);
+    eq(r.map(x => [x.week, x.sets, x.best.weight, x.best.reps]), [['2026-11-30', 3, 60, 10], ['2026-12-07', 1, 62.5, 6], ['2026-12-21', 1, 62.5, 8], ['2026-12-28', 1, 62.5, 8]]);
+    eq(r.map(x => x.change), [null, { field: 'weight', by: 2.5 }, { field: 'reps', by: 2 }, { field: 'weight', by: 0 }]);
+  });
+  test('calendario: hábitos que aún no empiezan y repetición', () => {
+    const h = { ...H(daily, '2027-01-03'), reminder: '07:30' }, t = L.ics([h, { ...H({ kind: 'biweekly', times: 1 }, '2027-01-03'), id: 'g', reminder: '10:00' }, { ...H({ kind: 'monthTotal' }, T), id: 'm', reminder: '09:00' }, { ...h, id: 'z', archivedAt: T }], T, 'https://x.y');
+    eq([t.includes('DTSTART:20270103T073000'), t.includes('RRULE:FREQ=WEEKLY;INTERVAL=2'), t.includes('RRULE:FREQ=MONTHLY'), t.split('BEGIN:VEVENT').length, t.includes('URL:https://x.y')], [true, true, true, 4, true]);
+  });
   test('nota: límite de la escala y nota mínima', () => {
     const h = { ...H(daily, T, { target: 3 }, 'rating'), scale: 5 }; eq(L.validateHabit(h), []); eq([2, 3, 5].map(v => L.isDone(h, T, E({ [T]: v }, h))), [false, true, true]);
     eq(L.validateHabit({ ...h, scale: 7 }).length, 1); eq(L.validateHabit({ ...H(daily, T, { target: 6 }, 'rating'), scale: 5 }).length, 1);

@@ -253,6 +253,22 @@
     recordFields[ex.kind].forEach(f => h.forEach(x => { if (x[f] > 0 && (!out[f] || x[f] > out[f].value)) out[f] = { value: x[f], date: x.date }; }));
     return out;
   }
+  // Mejor serie de cada semana entrenada y su cambio frente a la semana entrenada anterior.
+  const WEEKKEY = { strength: ['weight', 'reps'], time: ['seconds'], cardio: ['km', 'minutes'] };
+  function exerciseWeeks(ex, workouts) {
+    const keys = WEEKKEY[ex.kind], n = (s, k) => Number(s[k]) || 0, by = new Map();
+    const beats = (a, b) => { const k = keys.find(x => n(a, x) !== n(b, x)); return !!k && n(a, k) > n(b, k); };
+    exerciseHistory(ex.id, workouts).forEach(h => {
+      const week = D.weekStart(h.date), w = by.get(week) || { week, sessions: 0, sets: 0, volume: 0, best: null };
+      w.sessions++; w.sets += h.sets.length; w.volume += h.volume; h.sets.forEach(s => { if (!w.best || beats(s, w.best)) w.best = s; }); by.set(week, w);
+    });
+    const l = [...by.values()].sort((a, b) => a.week < b.week ? -1 : 1);
+    return l.map((w, i) => {
+      if (!i) return { ...w, change: null };
+      const p = l[i - 1].best, k = keys.find(x => n(w.best, x) !== n(p, x));
+      return { ...w, change: k ? { field: k, by: Math.round((n(w.best, k) - n(p, k)) * 100) / 100 } : { field: keys[0], by: 0 } };
+    });
+  }
   // Progresión doble, prudente: primero repeticiones, luego peso, nunca más de un 10 % de golpe.
   function suggest(ex, workouts, today) {
     const h = exerciseHistory(ex.id, workouts);
@@ -396,18 +412,20 @@
     s.entries.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(e => { const h = by.get(e.habitId); if (h) rows.push([e.date, h.name, e.rest ? '' : e.value || 0, h.unit || '', levelOf(h, e.date, e), e.note || '']); });
     return '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
   }
-  function ics(habits, today) {
-    const DOW = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'], esc = t => t.replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, ' ');
+  // Regla de repetición para el calendario; lo que no tiene día fijo avisa cada día, cada dos semanas o cada mes.
+  const rrule = (f, DOW = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']) => f.kind === 'weekdays' ? 'FREQ=WEEKLY;BYDAY=' + f.days.map(x => DOW[x]).join(',') : f.kind === 'interval' ? 'FREQ=DAILY;INTERVAL=' + f.every : f.kind === 'biweekly' ? 'FREQ=WEEKLY;INTERVAL=2' : PERIOD[f.kind] === 'month' ? 'FREQ=MONTHLY' : 'FREQ=DAILY';
+  const remindable = (h, today) => !!h.reminder && !h.archivedAt && !(h.pauses || []).some(p => !p.to);
+  function firstReminder(h, today) { let d = maxK(today, h.startDate); for (let i = 0; i < 370 && !isScheduled(h, d); i++) d = D.add(d, 1); return d; }
+  function ics(habits, today, link) {
+    const esc = t => t.replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, ' ');
     const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ritmo//ES', 'CALSCALE:GREGORIAN'];
-    habits.filter(h => h.reminder && isActive(h, today)).forEach(h => {
-      const f = currentConfig(h).freq; let d = today;
-      for (let i = 0; i < 370 && !isScheduled(h, d); i++) d = D.add(d, 1);
-      const rule = f.kind === 'weekdays' ? 'FREQ=WEEKLY;BYDAY=' + f.days.map(x => DOW[x]).join(',') : f.kind === 'interval' ? 'FREQ=DAILY;INTERVAL=' + f.every : 'FREQ=DAILY';
+    habits.filter(h => remindable(h, today)).forEach(h => {
+      const d = firstReminder(h, today), ask = '¿Ya lo hiciste? Márcalo en Ritmo.' + (link ? ' ' + link : '');
       const t = d.replace(/-/g, '') + 'T' + h.reminder.replace(':', '') + '00';
-      L.push('BEGIN:VEVENT', 'UID:' + h.id + '@ritmo.local', 'DTSTAMP:' + today.replace(/-/g, '') + 'T000000Z', 'DTSTART:' + t, 'DURATION:PT10M', 'RRULE:' + rule, 'SUMMARY:' + esc(h.name), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', 'DESCRIPTION:' + esc(h.name), 'END:VALARM', 'END:VEVENT');
+      L.push('BEGIN:VEVENT', 'UID:' + h.id + '@ritmo.local', 'DTSTAMP:' + today.replace(/-/g, '') + 'T000000Z', 'DTSTART:' + t, 'DURATION:PT10M', 'RRULE:' + rrule(currentConfig(h).freq), 'SUMMARY:' + esc(h.name), 'DESCRIPTION:' + esc(ask), ...(link ? ['URL:' + link] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', 'DESCRIPTION:' + esc(h.name), 'END:VALARM', 'END:VEVENT');
     });
     return L.concat('END:VCALENDAR', '').join('\r\n');
   }
 
-  root.Logic = { D, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, pct };
+  root.Logic = { D, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, exerciseWeeks, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, rrule, remindable, firstReminder, pct };
 })(globalThis);

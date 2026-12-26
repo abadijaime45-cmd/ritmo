@@ -3,8 +3,6 @@ const CATEGORIES = [['salud', 'Salud', 3], ['ejercicio', 'Ejercicio', 2], ['espi
   .map(([id, name, color]) => ({ id, name, color }));
 const EXERCISES = [['Sentadilla', 'strength', 6, 10, 2.5], ['Press de banca', 'strength', 6, 10, 2.5], ['Peso muerto', 'strength', 5, 8, 5], ['Remo con barra', 'strength', 8, 12, 2.5], ['Press militar', 'strength', 6, 10, 1.25], ['Dominadas', 'strength', 5, 12, 1.25], ['Curl de bíceps', 'strength', 8, 12, 1], ['Plancha', 'time'], ['Carrera', 'cardio']]
   .map(([name, kind, repMin, repMax, increment], i) => ({ id: 'ex-' + i, name, kind, repMin: repMin || null, repMax: repMax || null, increment: increment || null }));
-// Nombres que se ofrecen al escribir un ejercicio; solo se guardan los que se usan.
-const MAS_EJERCICIOS = { strength: ['Aperturas con mancuernas', 'Abdominales', 'Curl femoral', 'Elevación de gemelos', 'Elevaciones laterales', 'Extensión de cuádriceps', 'Extensión de tríceps en polea', 'Face pull', 'Flexiones', 'Fondos', 'Hip thrust', 'Jalón al pecho', 'Peso muerto rumano', 'Prensa de piernas', 'Press inclinado con mancuernas', 'Press de hombros con mancuernas', 'Remo con mancuerna', 'Remo en polea', 'Sentadilla búlgara', 'Sentadilla goblet', 'Zancadas'], time: ['Plancha lateral', 'Sentadilla isométrica'], cardio: ['Bicicleta', 'Caminar en cinta', 'Elíptica', 'Máquina de remo', 'Natación', 'Saltar la cuerda'] };
 const DAILY = { kind: 'daily' }, WEEK = times => ({ kind: 'perWeek', times }), TOTAL = { kind: 'weekTotal' }, MONTH = { kind: 'monthTotal' }, TWO = { kind: 'biweekly', times: 1 };
 // Catálogo de hábitos: [icono, nombre, tipo, unidad, salto, categoría, momento, frecuencia, mínimo, meta, ideal, popular]
 const TEMPLATES = [
