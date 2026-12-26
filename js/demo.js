@@ -80,7 +80,7 @@ function habitFromTemplate(t, id, date, order) {
 function demoData(today) {
   const D = Logic.D; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const start = D.add(today, -130), days = D.range(start, D.add(today, -1));
-  const habits = TEMPLATES.slice(0, 10).filter(t => t.name !== 'Grounding').concat(TEMPLATES.filter(t => ['Estudiar', 'Qué tal he comido'].includes(t.name))).map((t, i) => habitFromTemplate(t, 'demo-' + i, start, i));
+  const habits = TEMPLATES.slice(0, 10).filter(t => t.name !== 'Grounding').concat(TEMPLATES.filter(t => ['Estudiar', 'Qué tal he comido', 'Ahorrar'].includes(t.name))).map((t, i) => habitFromTemplate(t, 'demo-' + i, start, i));
   const by = n => habits.find(h => h.name === n), entries = [], journal = [], workouts = [];
   const add = (h, date, value) => entries.push({ id: Logic.entryId(h.id, date), habitId: h.id, date, value, updatedAt: 0 });
   const base = { 'Leer': .82, 'Meditar': .4, 'Rezar': .9, 'Tomar vitaminas': .85, 'Beber agua': .7, 'Dormir': .72, 'Caminar': .75, 'Mi proyecto': .68, 'Estudiar': .5, 'Qué tal he comido': .75 };
@@ -88,13 +88,14 @@ function demoData(today) {
     let good = 0;
     habits.forEach(h => {
       if (h.type === 'workout' || !Logic.isScheduled(h, d)) return;
+      if (h.name === 'Ahorrar') { if (D.dow(d) === 4) add(h, d, 300 + (n % 4) * 100); return; }
       let p = base[h.name] + (n / days.length - .5) * .12; if (h.name === 'Mi proyecto' && D.dow(d) === 4) p = .2;
       const g = h.config[0].goals, hit = rnd() < p, r = rnd();
       let v = h.type === 'check' ? (hit ? 1 : 0) : hit ? (r < .25 && g.min ? g.min : r > .75 && g.ideal ? g.ideal : g.target) : r < .3 ? (g.min || 1) * .5 : 0;
       if (h.name === 'Estudiar') v = hit ? 45 + Math.round(r * 4) * 15 : 0; else if (h.type === 'rating') v = hit ? 3 + Math.round(r * 2) : 2; else if (h.unit === 'horas') v = hit ? 7.5 + Math.round(r * 2) / 2 : 5.5; else v = h.unit === 'L' ? Math.round(v * 2) / 2 : Math.round(v);
       if (v) add(h, d, v); if (hit && h.name === 'Dormir') good = 1;
     });
-    if (rnd() < .8) journal.push({ id: d, date: d, mood: Math.min(5, Math.max(1, Math.round(2.7 + good * .9 + rnd()))), energy: Math.min(5, Math.max(1, Math.round(2.5 + good + rnd()))), text: '' });
+    if (rnd() < .8 || D.dow(d) === 6) journal.push({ id: d, date: d, mood: Math.min(5, Math.max(1, Math.round(2.7 + good * .9 + rnd()))), energy: Math.min(5, Math.max(1, Math.round(2.5 + good + rnd()))), text: '', ...(D.dow(d) === 6 ? { body: { weight: Math.round((80.5 - n / days.length * 2.4 + rnd() * .6) * 10) / 10, waist: Math.round(90 - n / days.length * 3) } } : {}) });
     if ([0, 2, 4].includes(D.dow(d)) && rnd() < .85) {
       const k = Math.floor(n / 14), A = D.dow(d) !== 2, set = (w, r) => ({ weight: w, reps: r, rpe: 8, done: true }), reps = 6 + Math.floor((n % 14) / 4);
       const ex = A ? [['ex-0', 60 + k * 2.5], ['ex-1', 45 + k * 2.5]] : [['ex-2', 70 + k * 5], ['ex-3', 40 + k * 2.5]];

@@ -1,7 +1,7 @@
 /* Estado en memoria, utilidades de interfaz y gráficas. */
 const { D, DIAS } = Logic;
 let S = {}, IDX = new Map(), TODAY = D.today();
-const ui = { date: null, calMode: 'month', calDate: null, gymTab: 'entrenar', range: 28, fCat: '', fHabit: '', fGoal: '', habTab: 'mios', cat: '', hState: 'active', order: false, sect: {}, timer: null, exId: '', mus: 'pecho', musQ: '', progTab: 'habitos', pMus: '' };
+const ui = { date: null, calMode: 'month', calDate: null, gymTab: 'entrenar', range: 28, fCat: '', fHabit: '', fGoal: '', habTab: 'mios', cat: '', hState: 'active', order: false, sect: {}, timer: null, exId: '', mus: 'pecho', musQ: '', progTab: 'habitos', week: null, body: 'weight', pMus: '' };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
@@ -88,7 +88,7 @@ let CHARTS = [];
 function chart(type, title, points, o = {}) {
   const has = points.filter(p => p.value != null);
   if (has.length < (o.min || 2)) return `<figure class="chart"><figcaption>${title}</figcaption><p class="muted">${o.empty || 'Hacen falta más registros para dibujar esta gráfica.'}</p></figure>`;
-  const id = 'c' + CHARTS.length; CHARTS.push({ id, type, points, title, f: o.f || (v => fmt(v)), max: o.max });
+  const id = 'c' + CHARTS.length; CHARTS.push({ id, type, points, title, f: o.f || (v => fmt(v)), max: o.max, near: o.near, join: o.join });
   return `<figure class="chart"><figcaption>${title}</figcaption>${o.note ? `<p class="muted">${o.note}</p>` : ''}<div class="plot" id="${id}"></div>
   <details><summary>Ver datos</summary><table><tbody>${points.map(p => `<tr><th scope="row">${esc(p.label)}</th><td>${p.value == null ? '—' : esc((o.f || (v => fmt(v)))(p.value))}</td></tr>`).join('')}</tbody></table></details></figure>`;
 }
@@ -97,18 +97,19 @@ function drawCharts() {
   CHARTS.forEach(c => {
     const el = document.getElementById(c.id); if (!el) return;
     const W = Math.max(220, el.clientWidth), H = 190, vals = c.points.map(p => p.value).filter(v => v != null);
-    const max = c.max || niceMax(Math.max(...vals)), l = Math.max(...[0, max / 2, max].map(v => c.f(v).length)) * 7 + 8, r = 12, t = 22, b = 24, n = c.points.length;
-    const step = (W - l - r) / n, x = i => l + step * (i + .5), y = v => t + (H - t - b) * (1 - v / max);
-    let g = [0, max / 2, max].map(v => `<line class="grid" x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${esc(c.f(v))}</text>`).join('');
+    // «near» acerca la escala a los datos (peso, medidas): desde cero no se vería ningún cambio.
+    const gap = c.near ? niceMax(Math.max(2, (Math.max(...vals) - Math.min(...vals)) * 1.2)) : 0, lo = c.near ? Math.max(0, Math.floor(Math.min(...vals) - gap * .1)) : 0, max = c.near ? lo + Math.ceil(gap * 1.2 / 2) * 2 : c.max || niceMax(Math.max(...vals)), ticks = [lo, (lo + max) / 2, max], l = Math.max(...ticks.map(v => c.f(v).length)) * 7 + 8, r = 12, t = 22, b = 24, n = c.points.length;
+    const step = (W - l - r) / n, x = i => l + step * (i + .5), y = v => t + (H - t - b) * (1 - (v - lo) / (max - lo));
+    let g = ticks.map(v => `<line class="grid" x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${esc(c.f(v))}</text>`).join('');
     const every = Math.ceil(n / Math.max(1, Math.floor((W - l) / 58)));
     c.points.forEach((p, i) => { if ((n - 1 - i) % every === 0) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === n - 1 && step < 40 ? 'end' : 'middle'}">${esc(p.label)}</text>`; });
     if (c.type === 'bar') {
       const w = Math.min(24, step - 2);
       c.points.forEach((p, i) => { if (!p.value) return; const top = y(p.value), h = H - b - top, q = Math.min(4, h, w / 2); g += `<path class="mark" d="M${x(i) - w / 2} ${H - b}v${-(h - q)}q0 ${-q} ${q} ${-q}h${w - 2 * q}q${q} 0 ${q} ${q}v${h - q}z"/>`; });
     } else {
-      let d = '', pen = false; c.points.forEach((p, i) => { if (p.value == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i) + ' ' + y(p.value); pen = true; });
+      let d = '', pen = false; c.points.forEach((p, i) => { if (p.value == null) { if (!c.join) pen = false; return; } d += (pen ? 'L' : 'M') + x(i) + ' ' + y(p.value); pen = true; });
       g += `<path class="line" d="${d}"/>`; const k = c.points.map(p => p.value != null).lastIndexOf(true);
-      c.points.forEach((p, i) => { const alone = p.value != null && (c.points[i - 1] || {}).value == null && (c.points[i + 1] || {}).value == null; if (i === k || alone) g += `<circle class="mark" cx="${x(i)}" cy="${y(p.value)}" r="4.5"/>`; });
+      c.points.forEach((p, i) => { const alone = p.value != null && (c.join || ((c.points[i - 1] || {}).value == null && (c.points[i + 1] || {}).value == null)); if (i === k || alone) g += `<circle class="mark" cx="${x(i)}" cy="${y(p.value)}" r="4.5"/>`; });
       g += `<text class="end" x="${Math.min(x(k), W - r)}" y="${Math.max(12, y(c.points[k].value) - 10)}" text-anchor="end">${esc(c.f(c.points[k].value))}</text>`;
     }
     c.points.forEach((p, i) => { g += `<rect class="hit" x="${x(i) - step / 2}" y="${t}" width="${step}" height="${H - t - b}" data-tip="${esc(p.label + ': ' + (p.value == null ? 'sin datos' : c.f(p.value)) + (p.extra ? ' · ' + p.extra : ''))}"/>`; });

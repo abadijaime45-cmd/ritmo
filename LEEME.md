@@ -58,6 +58,7 @@ También puedes abrir `http://localhost:5178/tests/`.
 | `js/claude.js` | Adaptación para la versión dentro de Claude |
 | `js/registro.js` | Bienvenida y registro de una persona nueva |
 | `js/views.js` | Resto de pantallas |
+| `js/resumen.js` | Progreso: semana, dinero y cuerpo |
 | `js/app.js` | Acciones y arranque |
 | `js/ui.js` | Utilidades y gráficas |
 | `js/demo.js` | Plantillas y datos de demostración |

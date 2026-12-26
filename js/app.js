@@ -201,6 +201,8 @@ const A = {
   exProgress(d) { closeDialog(); ui.exId = d.id; ui.pMus = ui.progTab === 'ejercicio' && route() === 'progreso' ? ui.pMus : ''; ui.progTab = 'ejercicio'; const go = () => { render(); const t = $('#ex-sel'); if (t) t.scrollIntoView({ block: 'start' }); }; if (route() === 'progreso') go(); else { location.hash = 'progreso'; setTimeout(go, 60); } },
   exLog: d => logForm(d.n), logAdd() { const f = $('#dlg form'); $('.logs', f).insertAdjacentHTML('beforeend', logRow(f.draft.kind)); $('.lr:last-child input', f).focus(); },
   logRepeat() { const f = $('#dlg form'); f.last.sets.forEach((s, i) => { const row = f.querySelectorAll('.lr:not(.lh)')[i]; if (row) row.querySelectorAll('input').forEach(x => { x.value = s[x.name] ? String(s[x.name]).replace('.', ',') : ''; }); }); },
+  weekOpen(d) { ui.progTab = 'semana'; ui.week = d.a; setSettings({ weekSeen: d.a }); location.hash = 'progreso'; }, weekMove(d) { const k = D.add(ui.week || D.weekStart(TODAY), 7 * Number(d.n)); ui.week = k >= D.weekStart(TODAY) ? null : k; render(); },
+  moneyGoal: d => moneyGoalDialog(habit(d.id), d.y), body(d) { ui.body = d.v; render(); }, bodyForm: d => bodyDialog(d.date),
   reminders: () => remindersDialog(), moments: () => momentsDialog(), sect(d) { ui.sect[d.id] = !d.open; render(); },
   calMode(d) { if (d.v === 'day') { ui.date = !ui.calDate || ui.calDate >= TODAY ? null : ui.calDate; location.hash = 'hoy'; } else { ui.calMode = d.v; render(); } },
   calMove(d) { const c = ui.calDate || TODAY, n = Number(d.n), k = ui.calMode === 'week' ? D.add(c, 7 * n) : moveMonth(c, ui.calMode === 'year' ? 12 * n : n); ui.calDate = k > TODAY ? TODAY : k; render(); },
@@ -316,6 +318,14 @@ const F = {
     if (!await save(...(S.exercises.some(x => x.id === e.id) ? [] : [['exercises', 'put', e]]), ['workouts', 'put', w])) return;
     closeDialog(); render(); toast(before && top(sets) > before ? `¡Nuevo récord en ${e.name}! ${fmt(top(sets), 2)}${UNIT[k]}, antes ${fmt(before, 2)}.` : `${e.name} guardado. Lo verás en Progreso.`);
   },
+  async moneyGoal(f, v) { const n = num(v.goal); if (v.goal.trim() && !n) return 'Escribe una cantidad mayor que cero.'; if (!await put('habits', { ...habit(f.dataset.id), yearGoal: n || null })) return; closeDialog(); render(); toast('Meta guardada.'); },
+  async body(f, v) {
+    if (!D.isKey(v.date) || v.date > TODAY) return 'Elige una fecha que no sea futura.';
+    const j = S.journal.find(x => x.id === v.date) || { id: v.date, date: v.date, text: '' }, body = {};
+    for (const [k, name, u, lo, hi] of BODY) { if (!v[k].trim()) continue; const n = num(v[k]); if (!n || n < lo || n > hi) return `Revisa ${name.toLowerCase()}: escribe un número entre ${lo} y ${hi} ${u}.`; body[k] = Math.round(n * 10) / 10; }
+    if (!Object.keys(body).length && !j.body) return 'Llena al menos una medida.';
+    if (!await put('journal', { ...j, body })) return; closeDialog(); render(); toast('Guardado.');
+  },
   async moments(f, v) {
     const ops = activeHabits().filter(h => ('m-' + h.id) in v && (h.moment || '') !== v['m-' + h.id]).map(h => ['habits', 'put', { ...h, moment: v['m-' + h.id] }]); if (ops.length && !await save(...ops)) return;
     closeDialog(); render(); toast('Guardado.');
@@ -364,6 +374,7 @@ document.addEventListener('change', async e => {
   if (d.setting) { await setSettings({ [d.setting]: t.type === 'checkbox' ? t.checked : d.setting === 'dayEndsAt' ? Number(t.value) : t.value }); TODAY = D.today(Number(settings().dayEndsAt)); theme(); return render(); }
   if (d.set) { const [i, j, k] = d.set.split(','), v = num(t.value); if (t.value.trim() && v === null) { t.value = ''; toast('Escribe solo números.'); } return liveSave(w => { w.items[i].sets[j][k] = k === 'rpe' && v ? Math.min(10, v) : v; }); }
   if (d.exnote) return liveSave(w => { w.items[d.exnote].note = t.value.trim(); });
+  if (d.change === 'bodyDate') { if (D.isKey(t.value) && t.value <= TODAY) bodyDialog(t.value); return; }
   if (d.change === 'pain') { await liveSave(w => { w.items[d.i].pain = t.checked; }); return render(); }
   if (d.change === 'milestone') { const g = S.goals.find(x => x.id === d.id); await put('goals', { ...g, milestones: g.milestones.map(m => m.id === d.m ? { ...m, done: t.checked, doneAt: t.checked ? TODAY : null } : m) }); return render(); }
 });

@@ -414,6 +414,15 @@
   }
   // Regla de repetición para el calendario; lo que no tiene día fijo avisa cada día, cada dos semanas o cada mes.
   const rrule = (f, DOW = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']) => f.kind === 'weekdays' ? 'FREQ=WEEKLY;BYDAY=' + f.days.map(x => DOW[x]).join(',') : f.kind === 'interval' ? 'FREQ=DAILY;INTERVAL=' + f.every : f.kind === 'biweekly' ? 'FREQ=WEEKLY;INTERVAL=2' : PERIOD[f.kind] === 'month' ? 'FREQ=MONTHLY' : 'FREQ=DAILY';
+  /* Dinero: hábitos que se miden en una moneda y su meta del año, la elegida o la que sale del plan. */
+  const isMoney = h => ['number', 'counter'].includes(h.type) && /^(\$|pesos?|mxn|usd|d[oó]lar(es)?|euros?|€)$/i.test(String(h.unit || '').trim());
+  function yearGoal(h, year) {
+    if (h.yearGoal > 0) return h.yearGoal;
+    const { freq: f, goals: g } = currentConfig(h), a = maxK(h.startDate, year + '-01-01'), b = year + '-12-31'; if (a > b) return 0;
+    const days = D.diff(a, b) + 1, n = f.times || 1;
+    return g.target * (f.kind === 'daily' ? days : f.kind === 'weekdays' ? Math.round(days * f.days.length / 7) : f.kind === 'interval' ? Math.ceil(days / f.every) : f.kind === 'biweekly' ? n * Math.round(days / 14) : PERIOD[f.kind] === 'month' ? n * (13 - Number(a.slice(5, 7))) : n * Math.round(days / 7));
+  }
+  const bodyRows = (journal, k) => journal.filter(j => j.body && j.body[k] > 0).map(j => ({ date: j.date, value: Number(j.body[k]) })).sort((a, b) => a.date < b.date ? -1 : 1);
   const momentAt = hour => hour < 4 || hour >= 19 ? 'noche' : hour < 13 ? 'mañana' : 'tarde';
   const remindable = (h, today) => !!h.reminder && !h.archivedAt && !(h.pauses || []).some(p => !p.to);
   function firstReminder(h, today) { let d = maxK(today, h.startDate); for (let i = 0; i < 370 && !isScheduled(h, d); i++) d = D.add(d, 1); return d; }
@@ -428,5 +437,5 @@
     return L.concat('END:VCALENDAR', '').join('\r\n');
   }
 
-  root.Logic = { D, momentAt, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, exerciseWeeks, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, rrule, remindable, firstReminder, pct };
+  root.Logic = { D, momentAt, isMoney, yearGoal, bodyRows, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, exerciseWeeks, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, rrule, remindable, firstReminder, pct };
 })(globalThis);
