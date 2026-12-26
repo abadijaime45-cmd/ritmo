@@ -231,8 +231,10 @@ V.gimnasio = () => {
   if (t === 'ejercicios') return head('Entrenar', 'Toca «Anotar» para escribir tus kilos y repeticiones.', tabs) + exerciseList();
   if (w) return liveWorkout(w);
   const dow = D.dow(TODAY), rs = S.routines.slice().sort((a, b) => b.days.includes(dow) - a.days.includes(dow));
-  return head('Entrenar', '', tabs) + `<div class="row">${btn('newRoutine', 'Nueva rutina', { cls: 'btn primary' })}${btn('logPast', 'Apuntar uno ya hecho')}${btn('startFree', 'Entrenar sin rutina')}<a class="btn" href="#ayudante">Pedir un plan a la IA</a></div>
-  ${rs.length ? `<div class="cards">${rs.map(r => `<article class="card"><p class="tag">${r.days.includes(dow) ? 'Toca hoy' : r.days.length ? r.days.map(x => DIAS[x].slice(0, 3)).join(', ') : 'Sin día fijo'}</p><h2>${esc(r.name)}</h2><p class="muted">${r.items.map(i => esc(exName(i.exerciseId)) + ' · ' + plural(i.sets, 'serie', 'series') + (i.reps ? ' de ' + esc(i.reps) : '')).join('<br>')}</p><div class="row">${btn('startRoutine', 'Empezar', { cls: 'btn primary', d: { id: r.id } })}${btn('addToRoutine', 'Añadir ejercicio', { d: { id: r.id } })}${btn('editRoutine', 'Editar', { d: { id: r.id } })}</div></article>`).join('')}</div>` : empty('Crea tu primera rutina', 'Agrupa los ejercicios de un día y empieza con un toque. También puedes entrenar sin rutina.')}`;
+  const own = S.exercises.filter(e => !findCat(e.name)), count = g => CATALOGO.filter(c => c.group === g).length + own.filter(e => groupOf(e) === g).length;
+  return head('Entrenar', '', tabs) + `<h2 class="gh">Elige un músculo</h2><div class="muscles">${GRUPOS.filter(g => count(g[0])).map(g => `<button type="button" data-act="goMus" data-v="${g[0]}"><strong>${g[1]}</strong><small>${plural(count(g[0]), 'ejercicio', 'ejercicios')}</small></button>`).join('')}</div>
+  <h2 class="gh">Tus rutinas</h2><div class="row">${btn('newRoutine', 'Nueva rutina', { cls: 'btn primary' })}${btn('logPast', 'Apuntar uno ya hecho')}${btn('startFree', 'Entrenar sin rutina')}<a class="btn" href="#ayudante">Pedir un plan a la IA</a></div>
+  ${rs.length ? `<div class="cards">${rs.map(r => `<article class="card"><p class="tag">${r.days.includes(dow) ? 'Toca hoy' : r.days.length ? r.days.map(x => DIAS[x].slice(0, 3)).join(', ') : 'Sin día fijo'}</p><h2>${esc(r.name)}</h2><p><strong>${[...new Set(r.items.map(i => groupName(groupOf(exOf(i.exerciseId)))))].join(', ')}</strong></p><p class="muted">${r.items.map(i => esc(exName(i.exerciseId)) + ' · ' + plural(i.sets, 'serie', 'series') + (i.reps ? ' de ' + esc(i.reps) : '')).join('<br>')}</p><div class="row">${btn('startRoutine', 'Empezar', { cls: 'btn primary', d: { id: r.id } })}${btn('addToRoutine', 'Añadir ejercicio', { d: { id: r.id } })}${btn('editRoutine', 'Editar', { d: { id: r.id } })}</div></article>`).join('')}</div>` : empty('Crea tu primera rutina', 'Agrupa los ejercicios de un día y empieza con un toque. También puedes entrenar sin rutina.')}`;
 };
 // Todos los ejercicios por músculo: los del catálogo y los que se hayan creado.
 const musShows = (g, text) => ui.musQ.trim() ? Ia.plain(ui.musQ).trim().split(/\s+/).every(x => text.includes(x)) : !ui.mus || ui.mus === g;
@@ -279,10 +281,12 @@ const exKind = name => (findEx(name) || findCat(name) || {}).kind || null;
 function routineRow(i) {
   const k = uid(), e = i && exOf(i.exerciseId), kind = e ? e.kind : 'strength', m = MEDIDA[kind];
   return `<div class="rt" id="rt-${k}"><div class="rtname"><input name="ex" list="ex-list" value="${e ? esc(e.name) : ''}" maxlength="60" autocomplete="off" placeholder="Escribe o elige uno" aria-label="Ejercicio">${ib('rtDel', 'close', 'Quitar ejercicio', { k })}</div>
+  <select name="pick" aria-label="Elegir ejercicio por músculo"><option value="">Elegir por músculo…</option>${exOptions()}</select>
   <div class="three">${field('Series', input('sets', i ? i.sets : 3, 'inputmode="numeric"'))}${field(`<span class="rtm">${m[0]}</span>`, input('reps', i && i.reps ? String(i.reps).replace(/\s*(s|min)$/, '') : '', `autocomplete="off" placeholder="${m[1]}"`))}${field('Medida', `<select name="kind" ${e ? 'disabled' : ''}>${opts([['strength', 'Kilos'], ['time', 'Segundos'], ['cardio', 'Minutos']], kind)}</select>`)}</div></div>`;
 }
 function syncRoutine(row, typed) {
   if (!row) return; const sel = $('[name=kind]', row), name = $('[name=ex]', row).value;
+  if (typed === 'pick') { const p = $('[name=pick]', row); if (!p.value) return; $('[name=ex]', row).value = p.value; p.value = ''; return syncRoutine(row, 'ex'); }
   if (typed === 'ex') { const k = exKind(name); if (k) sel.value = k; sel.disabled = !!findEx(name); }
   const m = MEDIDA[sel.value]; $('.rtm', row).textContent = m[0]; $('[name=reps]', row).placeholder = m[1];
 }

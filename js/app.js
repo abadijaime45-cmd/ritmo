@@ -203,6 +203,7 @@ const A = {
   },
   rest(d) { if (ui.timer) { ui.timer += Number(d.n) * 1000; tickTimer(); } }, restStop() { ui.timer = null; tickTimer(); },
   gymTab(d) { ui.gymTab = d.v; render(); }, mus(d) { ui.mus = d.v; ui.musQ = ''; render(); }, progTab(d) { ui.progTab = d.v; render(); }, pMus(d) { ui.pMus = d.v; render(); },
+  goMus(d) { ui.mus = d.v; ui.musQ = ''; ui.gymTab = 'ejercicios'; render(true); },
   goExercises() { ui.gymTab = 'ejercicios'; location.hash = 'gimnasio'; },
   exProgress(d) { closeDialog(); ui.exId = d.id; ui.pMus = ui.progTab === 'ejercicio' && route() === 'progreso' ? ui.pMus : ''; ui.progTab = 'ejercicio'; const go = () => { render(); const t = $('#ex-sel'); if (t) t.scrollIntoView({ block: 'start' }); }; if (route() === 'progreso') go(); else { location.hash = 'progreso'; setTimeout(go, 60); } },
   exLog: d => logForm(d.n), logAdd() { const f = $('#dlg form'); $('.logs', f).insertAdjacentHTML('beforeend', logRow(f.draft.kind)); $('.lr:last-child input', f).focus(); },
