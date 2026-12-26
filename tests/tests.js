@@ -125,6 +125,7 @@
   test('una copia antigua, sin planes, sigue valiendo', () => { eq(L.validateBackup({ app: 'ritmo', version: 1, data: { habits: [H(daily, T)] } }).plans, []); throws(() => L.validateBackup({ app: 'ritmo', version: 1, data: { plans: [{ id: 'x' }] } })); });
 
   test('ejercicios: se encuentran en español o en inglés', () => { eq([findCat('BENCH press').name, findCat('jalon al pecho').name, findCat('nada')], ['Press de banca', 'Jalón al pecho', undefined]); eq(new Set(CATALOGO.map(c => fromCatalog(c).id)).size, CATALOGO.length); });
+  test('momento del día según la hora', () => eq([2, 4, 12, 13, 18, 19, 23].map(Logic.momentAt), ['noche', 'mañana', 'mañana', 'tarde', 'tarde', 'noche', 'noche']));
   test('Agua: de 8 vasos a 2,5 litros sin cambiar el nivel de ningún día', () => {
     const h = { id: 'a', name: 'Beber agua', type: 'counter', unit: 'vasos', step: 1, config: [{ from: '2026-01-01', freq: { kind: 'daily' }, goals: { min: 5, target: 8, ideal: null } }] };
     const entries = [1, 4, 5, 7, 8, 10].map(v => ({ id: 'a|' + v, habitId: 'a', date: '2026-01-02', value: v })), ops = Logic.waterOps({ habits: [h, { ...h, id: 'b', config: [{ ...h.config[0], goals: { min: null, target: 6, ideal: null } }] }], entries }, 9);

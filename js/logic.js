@@ -414,6 +414,7 @@
   }
   // Regla de repetición para el calendario; lo que no tiene día fijo avisa cada día, cada dos semanas o cada mes.
   const rrule = (f, DOW = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']) => f.kind === 'weekdays' ? 'FREQ=WEEKLY;BYDAY=' + f.days.map(x => DOW[x]).join(',') : f.kind === 'interval' ? 'FREQ=DAILY;INTERVAL=' + f.every : f.kind === 'biweekly' ? 'FREQ=WEEKLY;INTERVAL=2' : PERIOD[f.kind] === 'month' ? 'FREQ=MONTHLY' : 'FREQ=DAILY';
+  const momentAt = hour => hour < 4 || hour >= 19 ? 'noche' : hour < 13 ? 'mañana' : 'tarde';
   const remindable = (h, today) => !!h.reminder && !h.archivedAt && !(h.pauses || []).some(p => !p.to);
   function firstReminder(h, today) { let d = maxK(today, h.startDate); for (let i = 0; i < 370 && !isScheduled(h, d); i++) d = D.add(d, 1); return d; }
   function ics(habits, today, link) {
@@ -427,5 +428,5 @@
     return L.concat('END:VCALENDAR', '').join('\r\n');
   }
 
-  root.Logic = { D, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, exerciseWeeks, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, rrule, remindable, firstReminder, pct };
+  root.Logic = { D, momentAt, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, exerciseWeeks, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, rrule, remindable, firstReminder, pct };
 })(globalThis);

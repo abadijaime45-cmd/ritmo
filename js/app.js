@@ -201,7 +201,7 @@ const A = {
   exProgress(d) { closeDialog(); ui.exId = d.id; ui.pMus = ui.progTab === 'ejercicio' && route() === 'progreso' ? ui.pMus : ''; ui.progTab = 'ejercicio'; const go = () => { render(); const t = $('#ex-sel'); if (t) t.scrollIntoView({ block: 'start' }); }; if (route() === 'progreso') go(); else { location.hash = 'progreso'; setTimeout(go, 60); } },
   exLog: d => logForm(d.n), logAdd() { const f = $('#dlg form'); $('.logs', f).insertAdjacentHTML('beforeend', logRow(f.draft.kind)); $('.lr:last-child input', f).focus(); },
   logRepeat() { const f = $('#dlg form'); f.last.sets.forEach((s, i) => { const row = f.querySelectorAll('.lr:not(.lh)')[i]; if (row) row.querySelectorAll('input').forEach(x => { x.value = s[x.name] ? String(s[x.name]).replace('.', ',') : ''; }); }); },
-  reminders: () => remindersDialog(),
+  reminders: () => remindersDialog(), moments: () => momentsDialog(), sect(d) { ui.sect[d.id] = !d.open; render(); },
   calMode(d) { if (d.v === 'day') { ui.date = !ui.calDate || ui.calDate >= TODAY ? null : ui.calDate; location.hash = 'hoy'; } else { ui.calMode = d.v; render(); } },
   calMove(d) { const c = ui.calDate || TODAY, n = Number(d.n), k = ui.calMode === 'week' ? D.add(c, 7 * n) : moveMonth(c, ui.calMode === 'year' ? 12 * n : n); ui.calDate = k > TODAY ? TODAY : k; render(); },
 
@@ -315,6 +315,10 @@ const F = {
     if (w.quick) { const gs = [...new Set(w.items.map(i => groupName(groupOf(i.exerciseId === e.id ? e : exOf(i.exerciseId)))))]; w.name = gs.length > 3 ? 'Entrenamiento variado' : gs.map((g, i) => i ? g.toLowerCase() : g).join(', ').replace(/, ([^,]*)$/, ' y $1'); }
     if (!await save(...(S.exercises.some(x => x.id === e.id) ? [] : [['exercises', 'put', e]]), ['workouts', 'put', w])) return;
     closeDialog(); render(); toast(before && top(sets) > before ? `¡Nuevo récord en ${e.name}! ${fmt(top(sets), 2)}${UNIT[k]}, antes ${fmt(before, 2)}.` : `${e.name} guardado. Lo verás en Progreso.`);
+  },
+  async moments(f, v) {
+    const ops = activeHabits().filter(h => ('m-' + h.id) in v && (h.moment || '') !== v['m-' + h.id]).map(h => ['habits', 'put', { ...h, moment: v['m-' + h.id] }]); if (ops.length && !await save(...ops)) return;
+    closeDialog(); render(); toast('Guardado.');
   },
   async reminders(f, v) {
     const ops = activeHabits().filter(h => ('r-' + h.id) in v && (h.reminder || '') !== v['r-' + h.id]).map(h => ['habits', 'put', { ...h, reminder: v['r-' + h.id] }]); if (ops.length && !await save(...ops)) return;
