@@ -108,11 +108,6 @@ function demoData(today) {
     goals: [
       { id: 'demo-g1', title: 'Leer 1.500 páginas', why: 'Recuperar el gusto por la lectura', horizon: 'quarter', startDate: start, dueDate: D.add(today, 30), priority: 2, difficulty: 2, status: 'active', mode: 'habit', sumHabitId: by('Leer').id, target: 1500, habitIds: [by('Leer').id], milestones: [] },
       { id: 'demo-g2', title: 'Lanzar la primera versión del proyecto', why: '', horizon: 'quarter', startDate: D.add(today, -60), dueDate: D.add(today, 30), priority: 3, difficulty: 3, status: 'active', mode: 'milestones', habitIds: [by('Mi proyecto').id], milestones: ['Definir el alcance', 'Prototipo', 'Probar con 3 personas', 'Publicar'].map((title, i) => ({ id: 'm' + i, title, done: i < 1 })) }],
-    reviews: [], rewards: [{ id: 'demo-r', title: 'Un libro nuevo', cost: 500, claimed: [] }], challenges: [], decisions: [], plans: [demoMenu(today)], settings: [{ id: 'main', theme: 'auto', gamify: true, dayEndsAt: 0 }]
+    reviews: [], rewards: [{ id: 'demo-r', title: 'Un libro nuevo', cost: 500, claimed: [] }], challenges: [], decisions: [], plans: [], settings: [{ id: 'main', theme: 'auto', gamify: true, dayEndsAt: 0 }]
   };
-}
-function demoMenu(today) {
-  const cenas = ['Tortilla de calabacín con pan', 'Merluza al horno con patata', 'Crema de verduras y huevo', 'Ensalada de garbanzos', 'Pollo a la plancha con arroz', 'Pizza casera con ensalada', 'Sopa de fideos y yogur'];
-  const comidas = ['Lentejas con verduras', 'Pasta con atún y tomate', 'Arroz con pollo', 'Alubias con verduras', 'Salmón con patata', 'Paella de verduras', 'Pollo asado con ensalada'];
-  return { id: 'demo-menu', kind: 'comidas', status: 'guardada', source: 'demo', date: today, ask: '', bought: [], data: { resumen: 'Menú de ejemplo, inventado para la demostración.', datos: ['Tres comidas al día'], porque: ['Repite ingredientes para cocinar menos.'], ojo: [], kcal: null, prot: null, dias: cenas.map((c, day) => ({ day, meals: [{ name: 'Desayuno', food: day % 2 ? 'Tostada con tomate y queso' : 'Yogur con avena y fruta', min: 5 }, { name: 'Comida', food: comidas[day], min: 30 }, { name: 'Cena', food: c, min: 20 }] })), compra: ['Fruta variada, 2 kg', 'Verdura de temporada, 2 kg', 'Pollo, 800 g', 'Lentejas y garbanzos', 'Yogur natural, 7 unidades'] } };
 }

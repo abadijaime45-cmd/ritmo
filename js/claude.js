@@ -1,9 +1,9 @@
-/* Solo para la versión que vive en la cuenta de Claude (claude.ai). Se carga la última y cambia tres piezas:
-   la IA responde con la cuenta de quien mira, los datos se guardan en su espacio privado y las descargas pasan por el visor. */
+/* Solo para la versión que vive en la cuenta de Claude (claude.ai). Se carga la última y cambia dos piezas:
+   los datos se guardan en su espacio privado y las descargas pasan por el visor. */
 self.EN_CLAUDE = true;
 const Nube = (() => {
   const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms, null))]), clone = x => JSON.parse(JSON.stringify(x));
-  let uid = null, db = null, sample = null, saves = null, col = null, docs = null, listo = false, slow = false, error = null, at = null, running = null, again = false, timer = null;
+  let uid = null, db = null, saves = null, col = null, docs = null, listo = false, slow = false, error = null, at = null, running = null, again = false, timer = null;
 
   // Los registros se agrupan por mes para que ningún documento crezca sin fin.
   const MONTHLY = ['entries', 'journal', 'reviews', 'workouts', 'plans'];
@@ -53,12 +53,10 @@ const Nube = (() => {
   /* ---- Conexión ---- */
   async function start() {
     const use = n => self.claude && self.claude.use ? self.claude.use(n).catch(() => null) : Promise.resolve(null);
-    const s = use('sample').then(x => { sample = x; if (S && S.habits && route() === 'ayudante' && !$('#dlg').open) render(); });
     use('downloads').then(x => { saves = x; });
     const [u, d] = await wait(Promise.all([use('user'), use('db')]), 20000) || [];
-    db = d || null; uid = u ? await wait(u.id(), 10000) : null; col = 'data/users/' + uid; await wait(s, 3000);
+    db = d || null; uid = u ? await wait(u.id(), 10000) : null; col = 'data/users/' + uid;
   }
-  Object.defineProperties(Llave, { on: { get: () => !!sample }, model: { get: () => MODELOS[0][0] }, key: { get: () => null }, start: { value: start }, clear: { value: async () => {} } });
   Object.defineProperties(Sync, { on: { get: () => !!(db && uid) }, info: { get: () => ({ at }) }, error: { get: () => error }, busy: { get: () => !!running },
     start: { value: async () => listen() }, now: { value: now }, soon: { value: () => {} }, touched: { value: () => { clearTimeout(timer); timer = setTimeout(now, 700); } },
     disconnect: { value: async () => { clearTimeout(timer); if (running) await running; const ids = docs ? [...docs.keys()] : []; listo = false; for (const id of ids) await db.doc(col + '/' + id).delete(); } } });
@@ -79,26 +77,14 @@ const Nube = (() => {
   };
   DB.destroy = async n => ram ? void RAM.delete(own(n)) : disk.destroy(own(n));
 
-  /* ---- Claude ---- */
-  const MSG = { not_granted: 'No has permitido que Ritmo use Claude. Recarga la página, vuelve a pedirlo y pulsa permitir.', rate_limited: 'Has llegado al límite de uso de Claude por ahora. Inténtalo más tarde.', session_expired: 'Tu sesión de Claude ha caducado. Inicia sesión otra vez.', refused: 'Claude ha preferido no responder a esto. Prueba a explicarlo de otra forma.', sampling_disabled: 'Claude no está disponible en tu cuenta para esta página.', prompt_too_large: 'Has escrito demasiado texto. Acórtalo un poco.' };
-  llamarIA = async (body, signal, onText) => {
-    const kind = Object.keys(Ia.SCHEMAS).find(k => Ia.SCHEMAS[k] === body.output_config.format.schema);
-    try {
-      const r = await sample(Ia.manual(kind, body.messages[0].content), { signal, cache: false, onText: ({ text }) => onText(text.length) });
-      if (r.truncated) throw { code: 'largo' }; return { text: r.text, cost: null };
-    } catch (e) {
-      if (e.code === 'cancelled') throw new DOMException('Cancelado', 'AbortError');
-      console.warn(e.code, e.message); throw new Error(e.code === 'largo' ? 'La respuesta salió demasiado larga y se cortó. Pide algo más sencillo.' : MSG[e.code] || 'Claude no pudo terminar. Inténtalo otra vez.');
-    }
-  };
   download = async (filename, data) => {
     if (!saves) return toast('Aquí no se pueden descargar archivos.', null, true);
     try { await saves.save({ filename, data }); } catch (e) { console.warn(e.code, e.message); toast('El archivo no se ha descargado.', null, true); }
   };
-  Object.assign(A, { reload: () => location.reload(), iaKey: () => {}, syncForm: () => {} });
+  Object.assign(A, { reload: () => location.reload(), syncForm: () => {} });
 
   return {
-    get listo() { return listo; },
+    start, get listo() { return listo; },
     espera: () => `<div class="welcome"><h1>${error ? 'No puedo abrir tus datos' : 'Abriendo tu registro…'}</h1><p>${esc(error ? error.msg : slow ? 'Tarda más de lo normal. Sigo intentándolo; comprueba tu conexión.' : 'Busco tus datos en tu cuenta de Claude.')}</p>${error ? btn('reload', 'Recargar', { cls: 'btn primary' }) : '<div class="bar run"><i></i></div>'}</div>`
   };
 })();

@@ -223,13 +223,14 @@ Natación|Swimming|c
 Saltar la cuerda|Jump rope|c`
 }).flatMap(([group, text]) => text.split('\n').map(l => { const [name, en, k] = l.split('|'); return { name, en, group, kind: k === 't' ? 'time' : k === 'c' ? 'cardio' : 'strength' }; }));
 
+const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // para comparar sin tildes ni mayúsculas
 const CAT = new Map(); // se busca igual por el nombre en español o en inglés
-CATALOGO.forEach(c => { CAT.set(Ia.plain(c.name), c); }); CATALOGO.forEach(c => { if (!CAT.has(Ia.plain(c.en))) CAT.set(Ia.plain(c.en), c); });
-const findCat = name => CAT.get(Ia.plain(name).trim());
+CATALOGO.forEach(c => { CAT.set(plain(c.name), c); }); CATALOGO.forEach(c => { if (!CAT.has(plain(c.en))) CAT.set(plain(c.en), c); });
+const findCat = name => CAT.get(plain(name).trim());
 const groupOf = e => e.group || (findCat(e.name) || { group: e.kind === 'cardio' ? 'cardio' : 'otros' }).group;
 const groupName = g => (GRUPOS.find(x => x[0] === g) || GRUPOS[GRUPOS.length - 1])[1];
 // Ejercicio del catálogo listo para guardar. El identificador es fijo para que dos dispositivos no lo dupliquen.
 function fromCatalog(c) {
   const st = c.kind === 'strength';
-  return { id: 'gym-' + Ia.plain(c.name).replace(/[^a-z0-9]+/g, '-'), name: c.name, kind: c.kind, group: c.group, repMin: st ? 8 : null, repMax: st ? 12 : null, increment: st ? 2.5 : null };
+  return { id: 'gym-' + plain(c.name).replace(/[^a-z0-9]+/g, '-'), name: c.name, kind: c.kind, group: c.group, repMin: st ? 8 : null, repMax: st ? 12 : null, increment: st ? 2.5 : null };
 }

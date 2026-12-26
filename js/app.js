@@ -102,15 +102,6 @@ async function reload() {
   const water = Logic.waterOps(S, stamp()); if (water.length) { await snapshot('antes-' + Date.now()); await DB.write(water); S = await DB.load(); }
   reindex(); theme();
 }
-function aiText(notes) {
-  const a = D.add(TODAY, -27), L = ['Actúa como apoyo para revisar mis hábitos. Usa solo estos datos, no inventes nada, no des consejos médicos, separa hechos de suposiciones y explica cada sugerencia. Propón como mucho tres cambios pequeños y pregúntame antes de darlos por buenos.', '', `HECHOS REGISTRADOS (${a} a ${TODAY})`];
-  activeHabits().forEach(h => { const c = Logic.compliance([h], IDX, a, TODAY, TODAY), g = cfg(h).goals, k = Logic.streak(h, IDX, TODAY); L.push(`- ${h.name}: ${planText(h)}${g.min ? ' (mínimo ' + g.min + ')' : ''}. Cumplido ${c.done} de ${c.expected}. Racha ${streakText(k.current, k.unit)}.`); });
-  const gs = S.goals.filter(g => g.status === 'active'); if (gs.length) L.push('', 'OBJETIVOS'); gs.forEach(g => { const x = Logic.goalDiagnosis(g, IDX, S.habits, TODAY); L.push(`- ${g.title}: avance ${pct(x.progress)}, tiempo transcurrido ${pct(x.elapsed)}, vence ${g.dueDate}.`); });
-  const ws = doneWorkouts().filter(w => w.date >= a); if (ws.length) L.push('', `ENTRENAMIENTOS: ${ws.length}`);
-  const ins = Logic.insights(S, IDX, TODAY).filter(i => notes || !i.id.startsWith('mood')); if (ins.length) L.push('', 'PATRONES ESTADÍSTICOS (correlación no es causa)'); ins.forEach(i => L.push(`- ${i.title}. ${i.why}`));
-  if (notes) { L.push('', 'ÁNIMO Y NOTAS'); S.journal.filter(j => j.date >= a).sort((x, y) => x.date < y.date ? -1 : 1).forEach(j => L.push(`- ${j.date}: ánimo ${j.mood || '-'}, energía ${j.energy || '-'}. ${j.text || ''}`)); }
-  return L.join('\n');
-}
 
 /* ---------- Temporizador de descanso ---------- */
 let audio = null;
@@ -248,8 +239,6 @@ const A = {
   csv: () => download(fileName('.csv'), Logic.csv(S), 'text/csv'),
   async snaps() { const l = (await DB.snapshots()).sort((a, b) => b.at - a.at); dialog('Copias automáticas', `<p class="muted">Una al día, en este mismo navegador. Protegen de un error, no de perder el dispositivo.</p>${l.length ? `<ul class="list">${l.map(s => `<li><span class="hname">${new Date(s.at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}</span>${btn('restoreSnap', 'Revisar', { cls: 'btn small', d: { id: s.id } })}</li>`).join('')}</ul>` : '<p>Todavía no hay ninguna.</p>'}`); },
   async restoreSnap(d) { try { importPreview(Logic.validateBackup(JSON.parse((await DB.snapshots()).find(s => s.id === d.id).json))); } catch (e) { toast(e.message, null, true); } },
-  aiText() { dialog('Resumen para una IA', `<label class="chk"><input type="checkbox" data-change="aiNotes"> Incluir ánimo y notas personales</label><textarea id="ai" rows="14" aria-label="Resumen">${esc(aiText(false))}</textarea><p class="muted">Al pegarlo en otro servicio, ese servicio recibirá estos datos. Borra lo que no quieras compartir.</p><footer>${btn('aiCopy', 'Copiar', { cls: 'btn primary' })}</footer>`, true); },
-  async aiCopy() { const t = $('#ai'); try { await navigator.clipboard.writeText(t.value); toast('Resumen copiado.'); closeDialog(); } catch (e) { t.select(); toast('Cópialo con Cmd+C o Ctrl+C.'); } },
   syncForm() { dialog('Conectar sincronización', `<form data-form="sync" class="form"><ol class="plain"><li><a href="https://github.com/new?name=ritmo-datos&visibility=private" target="_blank" rel="noopener">Crea un repositorio privado</a> llamado «ritmo-datos».</li><li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crea una clave de acceso</a>: en «Repository access» elige solo ese repositorio y en «Permissions» añade «Contents» con «Read and write».</li><li>Pega aquí la clave. En tu otro dispositivo repite solo este paso, con la misma frase.</li></ol>
     ${field('Repositorio', input('repo', '', 'placeholder="tu-usuario/ritmo-datos" autocapitalize="none" autocomplete="off" spellcheck="false"'))}${field('Clave de acceso', '<input type="password" name="token" autocomplete="off">')}${field('Frase de cifrado', '<input type="password" name="p1" autocomplete="off">', 'Al menos 12 caracteres. Guárdala bien: sin ella, lo guardado en GitHub no se puede abrir.')}${field('Repite la frase', '<input type="password" name="p2" autocomplete="off">', 'Solo hace falta en el primer dispositivo.')}
     <p class="err" role="alert"></p><footer>${btn('closeDialog', 'Cancelar')}<button class="btn primary">Conectar</button></footer></form>`, true); },
@@ -258,9 +247,9 @@ const A = {
   async demoOn() { await DB.open('ritmo-demo'); await DB.replaceAll(demoData(TODAY)); await reload(); ui.timer = null; ui.date = null; if (route() === 'hoy') render(true); else location.hash = 'hoy'; },
   async demoOff() { localStorage.removeItem('ritmo-demo'); await DB.destroy('ritmo-demo'); await DB.open('ritmo'); await reload(); Sync.now(); ui.timer = null; ui.date = null; ui.fHabit = ui.fGoal = ui.fCat = ''; if (route() === 'hoy') render(true); else location.hash = 'hoy'; },
   async wipe() {
-    if (self.EN_CLAUDE && !await confirmBox('Eliminar todos los datos', 'Se borrarán de tu cuenta y de este navegador hábitos, registros, entrenamientos, menús y notas. No se puede deshacer. Cierra antes Ritmo en tus otros dispositivos.', 'Eliminar todo')) return;
+    if (self.EN_CLAUDE && !await confirmBox('Eliminar todos los datos', 'Se borrarán de tu cuenta y de este navegador hábitos, registros, entrenamientos y notas. No se puede deshacer. Cierra antes Ritmo en tus otros dispositivos.', 'Eliminar todo')) return;
     if (!self.EN_CLAUDE && !await confirmBox('Eliminar todos los datos', 'Se borrarán hábitos, registros, objetivos, entrenamientos, notas y copias automáticas de este navegador. No se puede deshacer.' + (Sync.on ? ' Este dispositivo se desconectará; para borrar también lo sincronizado, elimina el repositorio en GitHub y repite esto en tus otros dispositivos.' : '') + ' Descarga antes una copia si dudas.', 'Eliminar todo')) return;
-    await Sync.disconnect(); await Llave.clear(); await DB.destroy('ritmo'); localStorage.clear(); location.hash = 'hoy'; location.reload();
+    await Sync.disconnect(); await DB.destroy('ritmo'); localStorage.clear(); location.hash = 'hoy'; location.reload();
   }
 };
 
@@ -302,7 +291,7 @@ const F = {
       const g = n => $(`[name=${n}]`, row).value.trim(), name = g('ex'); if (!name) continue;
       const kind = g('kind'), sets = Math.round(num(g('sets')) || 0), m = g('reps').match(/^(\d+)\s*(?:[-–a]+\s*(\d+))?$/), lo = m && Number(m[1]), hi = m && Number(m[2] || m[1]);
       if (sets < 1 || sets > 20) return `Revisa las series de ${name}: entre 1 y 20.`; if (g('reps') && (!m || lo < 1 || hi < lo)) return `Revisa ${kind === 'strength' ? 'las repeticiones' : 'los ' + MEDIDA[kind][0].toLowerCase()} de ${name}. Por ejemplo, ${MEDIDA[kind][1]}.`;
-      let ex = findEx(name) || (ops.find(o => Ia.plain(o[2].name) === Ia.plain(name)) || [])[2];
+      let ex = findEx(name) || (ops.find(o => plain(o[2].name) === plain(name)) || [])[2];
       const c = findCat(name); if (!ex && c) ex = ops.map(o => o[2]).find(x => x.name === c.name); if (!ex && c && c.kind === kind) { ex = fromCatalog(c); if (lo && kind === 'strength') Object.assign(ex, { repMin: lo, repMax: hi }); ops.push(['exercises', 'put', ex]); }
       if (!ex) { const st = kind === 'strength'; ex = { id: uid(), name, kind, repMin: st ? lo || 8 : null, repMax: st ? hi || 12 : null, increment: st ? 2.5 : null }; ops.push(['exercises', 'put', ex]); }
       if (items.some(i => i.exerciseId === ex.id)) return name + ' está dos veces. Deja solo una.';
@@ -362,10 +351,10 @@ document.addEventListener('submit', async e => {
   try { const msg = await F[f.dataset.form](f, Object.fromEntries(new FormData(f)), e.submitter && e.submitter.value); const el = $('.err', f); if (el) { el.textContent = msg || ''; if (msg) el.scrollIntoView({ block: 'nearest' }); } }
   catch (x) { console.error(x); toast('Algo falló y no se guardó.', null, true); } finally { f.busy = false; }
 });
-document.addEventListener('input', e => { if (e.target.id === 'mus-q') { ui.musQ = e.target.value; return syncMus(); } const f = e.target.form, k = f && f.dataset.form; if (k === 'habit') syncHabitForm(f, e.target.name); else if (k === 'routine') syncRoutine(e.target.closest('.rt'), e.target.name); else if (k === 'iaAsk') syncAsk(f); });
+document.addEventListener('input', e => { if (e.target.id === 'mus-q') { ui.musQ = e.target.value; return syncMus(); } const f = e.target.form, k = f && f.dataset.form; if (k === 'habit') syncHabitForm(f, e.target.name); else if (k === 'routine') syncRoutine(e.target.closest('.rt'), e.target.name); });
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset, f = t.closest('form');
-  if (f && ['habit', 'iaAsk'].includes(f.dataset.form)) return; // ya se atiende en «input»
+  if (f && f.dataset.form === 'habit') return; // ya se atiende en «input»
   if (f && f.dataset.form === 'goal') { if (t.name === 'horizon') f.elements.dueDate.value = D.add(f.elements.startDate.value || TODAY, { week: 7, month: 30, quarter: 90, year: 365 }[t.value]); return syncGoalForm(f); }
   if (d.filter) { ui[d.filter] = t.value; return render(); }
   if (d.setting) { await setSettings({ [d.setting]: t.type === 'checkbox' ? t.checked : d.setting === 'dayEndsAt' ? Number(t.value) : t.value }); TODAY = D.today(Number(settings().dayEndsAt)); theme(); return render(); }
@@ -373,7 +362,6 @@ document.addEventListener('change', async e => {
   if (d.exnote) return liveSave(w => { w.items[d.exnote].note = t.value.trim(); });
   if (d.change === 'pain') { await liveSave(w => { w.items[d.i].pain = t.checked; }); return render(); }
   if (d.change === 'milestone') { const g = S.goals.find(x => x.id === d.id); await put('goals', { ...g, milestones: g.milestones.map(m => m.id === d.m ? { ...m, done: t.checked, doneAt: t.checked ? TODAY : null } : m) }); return render(); }
-  if (d.change === 'aiNotes') $('#ai').value = aiText(t.checked);
 });
 document.addEventListener('pointerover', e => showTip(e.target.closest && e.target.closest('[data-tip]')));
 document.addEventListener('focusin', e => showTip(e.target.closest('[data-tip]')));
@@ -396,7 +384,8 @@ function minute() {
 }
 
 document.addEventListener('DOMContentLoaded', async function boot() {
-  await Llave.start().catch(console.error);
+  if (self.EN_CLAUDE) await Nube.start().catch(console.error);
+  else if (self.indexedDB) indexedDB.deleteDatabase('ritmo-ia'); // aquí se guardaba la clave del antiguo ayudante
   try {
     localStorage.removeItem('ritmo-demo'); await DB.open('ritmo'); // el ejemplo no sobrevive a una recarga: siempre se empieza por lo tuyo
     await reload(); render();

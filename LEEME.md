@@ -1,6 +1,6 @@
 # Ritmo
 
-Hábitos, entrenamientos y menús. Funciona en el navegador y guarda todo en tu dispositivo. Si quieres, sincroniza una copia cifrada entre el móvil y el ordenador.
+Hábitos y entrenamientos. Funciona en el navegador y guarda todo en tu dispositivo. Si quieres, sincroniza una copia cifrada entre el móvil y el ordenador.
 
 ## Abrirla en el Mac
 
@@ -12,7 +12,7 @@ Haz doble clic en **Abrir Ritmo.command**. Se abre en `http://localhost:5178/`.
 
 ## Primer uso
 
-La primera vez, Ritmo te pide tu nombre, tu meta y tus primeros hábitos. Después entra directamente. No hay correo ni contraseña: el registro está en ese navegador, y se lleva a otro dispositivo con la sincronización o una copia.
+La primera vez, Ritmo te pide tu nombre y tus primeros hábitos. Después entra directamente. No hay correo ni contraseña: el registro está en ese navegador, y se lleva a otro dispositivo con la sincronización o una copia.
 
 ## Usarla en el móvil
 
@@ -29,20 +29,9 @@ Usa la misma dirección en el ordenador. `localhost` y la dirección publicada t
 
 Se sincroniza al abrir, unos segundos después de cada cambio y cada cinco minutos. Si cambias lo mismo en los dos sitios, gana lo más reciente. Los datos se cifran antes de salir; sin la frase no se pueden leer. Si pierdes un dispositivo, revoca la clave en GitHub.
 
-## Ayudante de IA
-
-Propone rutinas, menús semanales y respuestas a partir de tu meta y los datos que le des. Nada se guarda hasta que lo aceptas, y puedes cambiarlo antes. Hay dos formas de usarlo:
-
-- **Gratis, copiando y pegando:** Ritmo prepara la petición, la pegas en la IA que uses y traes la respuesta.
-- **Conectado a Claude:** creas una clave en la [consola de Claude](https://platform.claude.com/keys/api-keys) y la pegas en Ritmo → Ayudante → Conectar Claude. Se paga según el uso. Pon un límite de gasto en la consola.
-
-La clave se guarda sin cifrar en ese navegador y no entra en las copias ni en la sincronización: hay que ponerla en cada dispositivo. Otra web tuya publicada bajo la misma dirección `github.io` podría leerla. Para anularla, bórrala en la consola.
-
-La IA puede equivocarse y no sustituye a un profesional sanitario.
-
 ## Versión dentro de Claude
 
-El mismo Ritmo puede vivir como artefacto privado en claude.ai. Allí Claude responde dentro de la página con la cuenta de quien la abre, sin clave, y los datos se guardan en su espacio privado (`js/claude.js`). `claude/preparar.sh` crea la entrada `claude/index.html`; se sube junto con `css/`, `js/` e `icons/icon-192.png`, y declara `sample`, `db`, `user`, `downloads` y `ui`.
+El mismo Ritmo puede vivir como artefacto privado en claude.ai. Allí los datos se guardan en el espacio privado de quien la abre (`js/claude.js`). `claude/preparar.sh` crea la entrada `claude/index.html`; se sube junto con `css/`, `js/` e `icons/icon-192.png`, y declara `db`, `user`, `downloads` y `ui`.
 
 Los datos de esta versión y los de la página de GitHub van por separado. Para pasarlos: descarga una copia en una y ábrela en la otra.
 
@@ -66,8 +55,6 @@ También puedes abrir `http://localhost:5178/tests/`.
 | `js/db.js` | Almacenamiento y cifrado |
 | `js/sync.js` | Sincronización cifrada |
 | `js/ejercicios.js` | Catálogo de ejercicios por grupo muscular |
-| `js/ia.js` | Reglas del ayudante, comprobación de respuestas y conexión con Claude |
-| `js/ayudante.js` | Pantalla del ayudante |
 | `js/claude.js` | Adaptación para la versión dentro de Claude |
 | `js/registro.js` | Bienvenida y registro de una persona nueva |
 | `js/views.js` | Resto de pantallas |

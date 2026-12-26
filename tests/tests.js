@@ -124,21 +124,7 @@
   });
   test('una copia antigua, sin planes, sigue valiendo', () => { eq(L.validateBackup({ app: 'ritmo', version: 1, data: { habits: [H(daily, T)] } }).plans, []); throws(() => L.validateBackup({ app: 'ritmo', version: 1, data: { plans: [{ id: 'x' }] } })); });
 
-  const P = { edad: 30, meta: 'salud', dias: 3 }, J = JSON.stringify, base = { resumen: 'r', datos_usados: ['a'], por_que: [], precauciones: [] }, menu = o => J({ ...base, kcal_dia: 2200, proteina_g: 120, dias: [{ dia: 0, comidas: [{ nombre: 'Cena', plato: 'Pasta con nueces', minutos: 10 }] }], compra: ['Nueces, 100 g'], ...o });
-  test('IA: cuándo no propone un plan', () => {
-    const b = (k, o) => !!Ia.block(k, { ...P, ...o }); eq([b('entreno', {}), b('comidas', {}), b('entreno', { edad: null }), b('comidas', { edad: 12 }), b('comidas', { salud: true }), b('entreno', { salud: true }), b('comidas', { edad: 16, meta: 'grasa' }), b('entreno', { edad: 16 })], [false, false, true, true, true, true, true, false]);
-  });
-  test('IA: rechaza menús con muy pocas calorías y las oculta a menores', () => { throws(() => Ia.parse('comidas', menu({ kcal_dia: 1100 }), P)); eq(Ia.parse('comidas', menu(), P).kcal, 2200); eq(Ia.parse('comidas', menu(), { edad: 16 }).kcal, null); });
-  test('IA: avisa si un plato choca con las alergias', () => { const x = Ia.parse('comidas', menu(), P); eq(Ia.allergyHits(x, 'Alergia a las nueces').length, 2); eq(Ia.allergyHits(x, 'lactosa').length, 0); eq(Ia.allergyHits(x, ''), []); });
-  test('IA: limita cifras absurdas y descarta lo que falta', () => {
-    const r = Ia.parse('entreno', 'Aquí tienes:\n```json\n' + J({ ...base, rutinas: [{ nombre: 'A', dias: [0, 0, 9, '2'], ejercicios: [{ nombre: 'Sentadilla', tipo: 'fuerza', nota: '', series: 99, rep_min: 12, rep_max: 5 }, { nombre: '' }], descanso_segundos: 1 }, { nombre: 'vacía', dias: [], ejercicios: [] }] }) + '\n```', P).rutinas;
-    eq(r, [{ name: 'A', days: [0], rest: 10, items: [{ name: 'Sentadilla', kind: 'strength', note: '', sets: 10, lo: 12, hi: 12 }] }]); throws(() => Ia.parse('entreno', 'no sé')); throws(() => Ia.parse('entreno', '{"rutinas":[]}'));
-  });
-  test('IA: la petición lleva solo lo que toca y la forma cerrada', () => {
-    const ctx = { goals: ['Correr 5 km'], habits: [], workouts: 2, exercises: ['Plancha'], lifts: [] }, c = Ia.message('comidas', { ...P, alergias: 'nueces', molestias: 'rodilla' }, ctx), b = Ia.body('entreno', 'x', 'claude-opus-5-6');
-    eq([c.includes('nueces'), c.includes('rodilla'), c.includes('Correr 5 km'), c.includes('Plancha')], [true, false, true, false]); eq([b.model, b.stream, b.output_config.format.type], ['claude-opus-5-6', true, 'json_schema']);
-    const walk = s => { if (s.type === 'object') { eq(s.additionalProperties, false); eq(s.required, Object.keys(s.properties)); Object.values(s.properties).forEach(walk); } if (s.items) walk(s.items); }; Object.values(Ia.SCHEMAS).forEach(walk);
-  });
+  test('ejercicios: se encuentran en español o en inglés', () => { eq([findCat('BENCH press').name, findCat('jalon al pecho').name, findCat('nada')], ['Press de banca', 'Jalón al pecho', undefined]); eq(new Set(CATALOGO.map(c => fromCatalog(c).id)).size, CATALOGO.length); });
   test('Agua: de 8 vasos a 2,5 litros sin cambiar el nivel de ningún día', () => {
     const h = { id: 'a', name: 'Beber agua', type: 'counter', unit: 'vasos', step: 1, config: [{ from: '2026-01-01', freq: { kind: 'daily' }, goals: { min: 5, target: 8, ideal: null } }] };
     const entries = [1, 4, 5, 7, 8, 10].map(v => ({ id: 'a|' + v, habitId: 'a', date: '2026-01-02', value: v })), ops = Logic.waterOps({ habits: [h, { ...h, id: 'b', config: [{ ...h.config[0], goals: { min: null, target: 6, ideal: null } }] }], entries }, 9);
@@ -146,8 +132,6 @@
     eq(ops.slice(1).map(o => Logic.levelOf(n, '2026-01-02', o[2])), entries.map(x => Logic.levelOf(h, '2026-01-02', x)));
     eq(Logic.waterOps({ habits: [n], entries }, 9), []);
   });
-  test('IA: una charla lleva lo ya hablado', () => { const c = Ia.message('pregunta', P, { goals: [], habits: [], workouts: 0, exercises: [], lifts: [] }, '¿Y mañana?', { pregunta: 'hoy', respuesta: 'arroz' }); eq([c.includes('arroz'), c.includes('NUEVA PREGUNTA'), c.includes('CAMBIOS')], [true, true, false]); });
-  test('IA: lee la respuesta aunque llegue a trozos', () => { const got = []; let r = ''; ['event: ping\nda', 'ta: {"type":"ping"}\n\ndata: {"type":"a"', '}\r\n\r\ndata: {"t'].forEach(x => { r = Ia.events(r + x, e => got.push(e.type)); }); eq(got, ['ping', 'a']); eq(r, 'data: {"t'); });
 
   globalThis.testReport = out.join('\n') + '\n\n' + (out.length - fail) + ' de ' + out.length + ' pruebas correctas';
   globalThis.testFailed = fail;
