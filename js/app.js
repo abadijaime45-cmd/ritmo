@@ -347,7 +347,7 @@ const F = {
     closeDialog(); render(); toast('Guardado.');
   },
   async reminders(f, v) {
-    const ops = activeHabits().filter(h => ('r-' + h.id) in v && (h.reminder || '') !== v['r-' + h.id]).map(h => ['habits', 'put', { ...h, reminder: v['r-' + h.id] }]); if (ops.length && !await save(...ops)) return;
+    const ops = activeHabits().filter(h => ('r-' + h.id) in v && (h.reminder || '') !== v['r-' + h.id]).map(h => ['habits', 'put', { ...h, reminder: v['r-' + h.id], avisos: [] }]); if (ops.length && !await save(...ops)) return;
     render(); if (S.habits.some(h => Logic.remindable(h, TODAY))) calendarDialog(); else { closeDialog(); toast('Guardado, sin avisos.'); }
   },
   async past(f, v) {
@@ -405,8 +405,8 @@ if (chan) chan.onmessage = async e => { if (e.data === DB.name && !$('#dlg').ope
 function minute() {
   const t = D.today(Number(settings().dayEndsAt)); if (t !== TODAY) { TODAY = t; reindex(); if (!$('#dlg').open) render(); }
   const n = new Date(), now = n.getHours() * 60 + n.getMinutes();
-  Logic.pending(S.habits, IDX, TODAY).forEach(h => {
-    const [a, b] = h.reminder.split(':').map(Number), late = now - a * 60 - b, k = 'ritmo-aviso-' + h.id;
+  Logic.pending(S.habits, IDX, TODAY).forEach(({ habit: h, at }) => {
+    const [a, b] = at.split(':').map(Number), late = now - a * 60 - b, k = 'ritmo-aviso-' + h.id + '-' + at;
     if (late < 0 || late > 5 || localStorage.getItem(k) === TODAY) return;
     localStorage.setItem(k, TODAY);
     if ('Notification' in window && Notification.permission === 'granted') { try { new Notification(h.name, { body: 'Es la hora que elegiste.', icon: 'icons/icon-192.png', tag: h.id }); return; } catch (e) { /* algunos móviles solo admiten avisos del service worker */ } }

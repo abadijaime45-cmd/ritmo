@@ -443,21 +443,27 @@
   const oldestGroup = l => l.reduce((a, b) => b.last < a.last ? b : a);
   const momentAt = hour => hour < 4 || hour >= 19 ? 'noche' : hour < 13 ? 'mañana' : 'tarde';
   const remindable = (h, today) => !!h.reminder && !h.archivedAt && !(h.pauses || []).some(p => !p.to);
-  // Hábitos con hora que ese día siguen sin marcar. Los de «veces por semana» dejan de avisar al cumplir el cupo.
-  const pending = (habits, idx, date) => habits.filter(h => remindable(h, date) && isScheduled(h, date) && !isDone(h, date, idx) && level(h, date, idx) !== 'rest').filter(h => { const p = periodProgress(h, idx, date, date); return !(p && p.done >= p.quota); }).sort((a, b) => a.reminder < b.reminder ? -1 : a.reminder > b.reminder ? 1 : a.order - b.order);
+  // Un hábito puede tener varios avisos: { h: hora, d: días de la semana, n: semanas del mes (1.ª, 3.ª), m: días del mes, f: fecha suelta }.
+  const DOWS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+  const avisosOf = h => h.avisos && h.avisos.length ? h.avisos : [{ h: h.reminder }];
+  const rings = (a, d) => a.f ? a.f === d : (!a.m || a.m.includes(+d.slice(8))) && (!a.d || a.d.includes(D.dow(d))) && (!a.n || a.n.includes(Math.ceil(+d.slice(8) / 7)));
+  const avisoRule = (h, a) => a.f ? '' : a.m ? 'FREQ=MONTHLY;BYMONTHDAY=' + a.m.join(',') : a.n ? 'FREQ=MONTHLY;BYDAY=' + a.n.flatMap(n => a.d.map(x => n + DOWS[x])).join(',') : a.d ? 'FREQ=WEEKLY;BYDAY=' + a.d.map(x => DOWS[x]).join(',') : rrule(currentConfig(h).freq);
+  // Avisos de ese día que siguen haciendo falta. Los de «veces por semana» se callan al cumplir el cupo.
+  const pending = (habits, idx, date) => habits.filter(h => remindable(h, date) && isScheduled(h, date) && !isDone(h, date, idx) && level(h, date, idx) !== 'rest').filter(h => { const p = periodProgress(h, idx, date, date); return !(p && p.done >= p.quota); })
+    .flatMap(h => avisosOf(h).filter(a => rings(a, date)).map(a => ({ habit: h, at: a.h }))).sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : a.habit.order - b.habit.order);
   // Lo que faltaría cada día si no se marca nada más: lo lee la tarea que manda los avisos.
-  const alerts = (habits, idx, today, days) => Object.fromEntries(Array.from({ length: days }, (_, i) => D.add(today, i)).map(d => [d, pending(habits, idx, d).map(h => ({ h: h.reminder, n: /apost/i.test(h.name) ? 'tu hábito ' + h.icon : h.name }))]).filter(x => x[1].length));
-  function firstReminder(h, today) { let d = maxK(today, h.startDate); for (let i = 0; i < 370 && !isScheduled(h, d); i++) d = D.add(d, 1); return d; }
+  const alerts = (habits, idx, today, days) => Object.fromEntries(Array.from({ length: days }, (_, i) => D.add(today, i)).map(d => [d, pending(habits, idx, d).map(({ habit: h, at }) => ({ h: at, n: /apost/i.test(h.name) ? 'tu hábito ' + h.icon : h.name }))]).filter(x => x[1].length));
+  function firstReminder(h, today, a) { let d = maxK(today, h.startDate); for (let i = 0; i < 370 && !(isScheduled(h, d) && (!a || rings(a, d))); i++) d = D.add(d, 1); return d; }
   function ics(habits, today, link) {
     const esc = t => t.replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, ' ');
     const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ritmo//ES', 'CALSCALE:GREGORIAN'];
-    habits.filter(h => remindable(h, today)).forEach(h => {
-      const d = firstReminder(h, today), ask = '¿Ya lo hiciste? Márcalo en Ritmo.' + (link ? ' ' + link : '');
-      const t = d.replace(/-/g, '') + 'T' + h.reminder.replace(':', '') + '00';
-      L.push('BEGIN:VEVENT', 'UID:' + h.id + '@ritmo.local', 'DTSTAMP:' + today.replace(/-/g, '') + 'T000000Z', 'DTSTART:' + t, 'DURATION:PT10M', 'RRULE:' + rrule(currentConfig(h).freq), 'SUMMARY:' + esc(h.name), 'DESCRIPTION:' + esc(ask), ...(link ? ['URL:' + link] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', 'DESCRIPTION:' + esc(h.name), 'END:VALARM', 'END:VEVENT');
-    });
+    habits.filter(h => remindable(h, today)).forEach(h => avisosOf(h).filter(a => !a.f || a.f >= today).forEach((a, i) => {
+      const d = firstReminder(h, today, a), rr = avisoRule(h, a), ask = '¿Ya lo hiciste? Márcalo en Ritmo.' + (link ? ' ' + link : '');
+      const t = d.replace(/-/g, '') + 'T' + a.h.replace(':', '') + '00';
+      L.push('BEGIN:VEVENT', 'UID:' + h.id + (i ? '-' + i : '') + '@ritmo.local', 'DTSTAMP:' + today.replace(/-/g, '') + 'T000000Z', 'DTSTART:' + t, 'DURATION:PT10M', ...(rr ? ['RRULE:' + rr] : []), 'SUMMARY:' + esc(h.name), 'DESCRIPTION:' + esc(ask), ...(link ? ['URL:' + link] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', 'DESCRIPTION:' + esc(h.name), 'END:VALARM', 'END:VEVENT');
+    }));
     return L.concat('END:VCALENDAR', '').join('\r\n');
   }
 
-  root.Logic = { D, momentAt, gymWeek, rankIdeas, oldestGroup, isMoney, yearGoal, bodyRows, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, exerciseWeeks, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, rrule, pending, alerts, remindable, firstReminder, pct };
+  root.Logic = { D, momentAt, gymWeek, rankIdeas, oldestGroup, isMoney, yearGoal, bodyRows, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, exerciseWeeks, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, rrule, pending, alerts, avisosOf, avisoRule, remindable, firstReminder, pct };
 })(globalThis);

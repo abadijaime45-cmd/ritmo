@@ -137,6 +137,14 @@
     eq(n([]), ['03:Meditar,Sauna,tu hábito x', '04:Meditar,Sauna,tu hábito x', '05:Meditar,Sauna,tu hábito x', '06:Meditar,Sauna,tu hábito x']);
     eq(n([e('m', '2027-01-04'), e('s', '2027-01-04')])[1], '04:tu hábito x'); eq(n([e('s', '2027-01-04')])[2], '05:Meditar,tu hábito x');
   });
+  test('avisos por día, mes y semana del mes', () => {
+    const b = { type: 'check', step: 1, items: [], archivedAt: null, pauses: [], order: 0, icon: 'x', startDate: '2027-01-03' }, k = (f, t = 1) => [{ from: '2027-01-03', freq: f, goals: { min: null, target: t, ideal: null } }];
+    const gym = { ...b, id: 'g', name: 'Gym', reminder: '06:00', avisos: [{ h: '06:00', d: [0, 2] }, { h: '08:00', d: [1, 3] }], config: k({ kind: 'perWeek', times: 4 }) }, inv = { ...b, id: 'i', type: 'number', name: 'Invertir', reminder: '10:00', avisos: [{ h: '10:00', m: [1] }, { h: '10:00', f: '2027-01-03' }], config: k({ kind: 'monthTotal' }, 5000) }, reg = { ...b, id: 'r', name: 'Regalo', reminder: '10:00', avisos: [{ h: '10:00', d: [0], n: [1, 3] }], config: k({ kind: 'biweekly', times: 1 }) };
+    const run = (h, es = [], n = 40) => Object.entries(L.alerts([h], L.buildIndex(es, [], [h]), '2026-12-29', n)).map(([d, l]) => d.slice(5) + ' ' + l.map(x => x.h).join('+'));
+    eq(run(gym).slice(0, 5), ['01-04 06:00', '01-05 08:00', '01-06 06:00', '01-07 08:00', '01-11 06:00']); eq(run(inv), ['01-03 10:00', '02-01 10:00']); eq(run(reg), ['01-04 10:00', '01-18 10:00', '02-01 10:00']);
+    eq(run(inv, [{ id: 'i|2027-02-01', habitId: 'i', date: '2027-02-01', value: 5000 }]), ['01-03 10:00']);
+    const t = L.ics([gym, inv, reg], '2026-12-29'); ['BYDAY=MO,WE', 'BYDAY=TU,TH', 'BYMONTHDAY=1', 'BYDAY=1MO,3MO', 'DTSTART:20270103T100000', 'DTSTART:20270105T080000'].forEach(x => { if (!t.includes(x)) throw new Error(x); }); eq(t.split('BEGIN:VEVENT').length - 1, 5);
+  });
   test('ideas de comida: primero lo que falta, al final lo reciente', () => { const l = [{ name: 'a', tags: 'p' }, { name: 'b', tags: 'pvh' }, { name: 'c', tags: 'f' }], r = c => L.rankIdeas(l, { have: '', any: false, gym: false, recent: [], seed: 0, ...c });
     eq(r({ any: true, have: 'p' }).map(x => x.name), ['b', 'c', 'a']); eq(r({ any: true, have: 'p' })[0].why, 'Hoy no has anotado verdura'); eq(r({ gym: true })[0].name, 'b'); eq(r({ recent: ['a'] }).map(x => x.name), ['b', 'c', 'a']); eq(r({})[1].why, 'Lleva proteína, verdura y carbohidrato'); });
   test('qué entrenar: lo que lleva más tiempo sin hacerse', () => eq([L.oldestGroup([{ groups: 1, last: '2026-12-02' }, { groups: 2, last: '' }]).groups, L.oldestGroup([{ groups: 1, last: '' }, { groups: 2, last: '' }]).groups, L.oldestGroup([{ groups: 1, last: '2026-12-02' }, { groups: 2, last: '2026-12-01' }]).groups], [2, 1, 2]));
