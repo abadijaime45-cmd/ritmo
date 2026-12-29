@@ -9,7 +9,7 @@ const weekHasData = a => { const b = D.add(a, 6), first = S.habits.map(h => h.st
 function weekCard() {
   const dow = D.dow(TODAY), a = dow === 6 ? D.weekStart(TODAY) : dow < 2 ? D.add(D.weekStart(TODAY), -7) : null;
   if (!a || settings().weekSeen === a || !weekHasData(a)) return '';
-  return `<section class="card weekc"><h2>Tu resumen de la semana</h2><p>Lo que cumpliste, lo que se complicó y en qué ejercicios subiste.</p>${btn('weekOpen', 'Ver mi semana', { cls: 'btn primary', d: { a } })}</section>`;
+  return `<section class="card weekc"><h2>Resumen de tu semana</h2>${btn('weekOpen', 'Ver', { cls: 'btn small primary', d: { a } })}</section>`;
 }
 function weekTab(top) {
   const now = D.weekStart(TODAY), a = ui.week || now, b = D.add(a, 6), pa = D.add(a, -7), pb = D.add(a, -1), hs = S.habits;

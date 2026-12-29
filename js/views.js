@@ -7,10 +7,6 @@ const pager = (act, label, next = true) => `<div class="pager">${ib(act, 'prev',
 const V = {};
 
 /* ---------- Hoy ---------- */
-function gauge(h, date, value) {
-  const g = Logic.configAt(h, date).goals, max = g.ideal || g.target, tick = v => `<b style="left:${v / max * 100}%"></b>`;
-  return `<div class="gauge" aria-hidden="true"><i style="width:${Math.min(100, value / max * 100)}%"></i>${g.min && g.min < g.target ? tick(g.min) : ''}${g.ideal ? tick(g.target) : ''}</div>`;
-}
 function habitRow(h, date) {
   const e = IDX.get(Logic.entryId(h.id, date)), v = e && !e.rest ? Number(e.value) || 0 : 0, l = Logic.levelOf(h, date, e), g = Logic.configAt(h, date).goals;
   const pp = Logic.periodProgress(h, IDX, date, TODAY), sum = pp && pp.sum, done = sum ? pp.done >= pp.quota : Logic.isDone(h, date, IDX), numeric = isNum(h), d = { id: h.id }, bits = [];
@@ -21,15 +17,17 @@ function habitRow(h, date) {
   else if (h.type === 'rating') bits.push(v ? `Nota: <b>${fmt(v)}</b> de ${h.scale}` : 'Ponle una nota');
   if (pp && !sum) bits.push(`${pp.done} de ${pp.quota} ${THIS[pp.unit]}`);
   if (e && e.note) bits.push('con nota escrita');
-  const ctl = h.type === 'workout' && !done ? btn('startAny', 'Entrenar', { cls: 'btn small' }) : numeric ? ib('step', 'minus', 'Restar ' + fmt(h.step) + ' a ' + h.name, { ...d, n: -1 }, 'round') + ib('step', 'plus', 'Sumar ' + fmt(h.step) + ' a ' + h.name, { ...d, n: 1 }, 'round plus') : '';
-  return `<li class="habit ${done ? 'done' : ''}" style="${colorOf(h.categoryId)}"><button type="button" class="hname" data-act="entry" data-id="${esc(h.id)}">${bubble(h)}<span><strong>${esc(h.name)}</strong><small>${bits.filter(Boolean).join(' · ') || (done ? 'Hecho' : 'Toca el círculo al hacerlo')}</small></span></button>
-  <div class="ctl">${ctl}${h.type === 'list' || h.type === 'rating' || sum ? '' : btn('toggle', icon('check'), { cls: 'tick', aria: (done ? 'Desmarcar ' : 'Completar ') + h.name, pressed: done, d })}</div>
-  ${numeric ? gauge(h, date, sum ? pp.done : v) : ''}${h.type === 'rating' ? `<div class="rate${h.scale === 5 ? ' stars' : ''}" role="group" aria-label="Nota de ${esc(h.name)}">${Array.from({ length: h.scale }, (_, i) => btn('rate', h.scale === 5 ? '★' : i + 1, { cls: h.scale === 5 ? (i < v ? 'on' : '') : v === i + 1 ? 'on' : '', aria: (i + 1) + ' de ' + h.scale, pressed: v === i + 1, d: { ...d, v: i + 1 } })).join('')}</div>` : ''}${h.type === 'list' ? `<div class="chips">${h.items.map(i => btn('item', esc(i.name), { cls: 'chip', pressed: !!(e && (e.items || []).includes(i.id)), d: { ...d, item: i.id } })).join('')}</div>` : ''}</li>`;
+  // Un solo botón. Si son muchos toques hasta la meta, abre la ficha para escribir la cantidad.
+  const near = numeric && g.target / (h.step || 1) <= 6, part = sum ? pp.done / pp.quota : v / g.target, full = numeric && l !== 'rest' ? part >= 1 : done; // con el mínimo cuenta, pero se puede seguir sumando
+  const ctl = h.type === 'workout' && !done ? btn('startAny', 'Entrenar', { cls: 'btn small' }) : h.type === 'list' || h.type === 'rating' ? '' : numeric && !full ? btn(near ? 'step' : 'entry', icon('plus'), { cls: 'tick add', aria: near ? `Sumar ${fmt(h.step)} ${h.unit} a ${h.name}` : 'Anotar ' + h.name, d: { ...d, n: 1 } }).replace('<button', `<button style="--p:${Math.min(100, Math.round(part * 100)) || 0}%"`) : btn(numeric ? 'entry' : 'toggle', icon('check'), { cls: 'tick', aria: (numeric ? 'Corregir ' : done ? 'Desmarcar ' : 'Completar ') + h.name, pressed: done, d });
+  return `<li class="habit ${full ? 'done' : ''}" style="${colorOf(h.categoryId)}"><button type="button" class="hname" data-act="entry" data-id="${esc(h.id)}">${bubble(h)}<span><strong>${esc(h.name)}</strong>${bits.filter(Boolean).length ? `<small>${bits.filter(Boolean).join(' · ')}</small>` : ''}</span></button>
+  <div class="ctl">${ctl}</div>
+  ${h.type === 'rating' ? `<div class="rate${h.scale === 5 ? ' stars' : ''}" role="group" aria-label="Nota de ${esc(h.name)}">${Array.from({ length: h.scale }, (_, i) => btn('rate', h.scale === 5 ? '★' : i + 1, { cls: h.scale === 5 ? (i < v ? 'on' : '') : v === i + 1 ? 'on' : '', aria: (i + 1) + ' de ' + h.scale, pressed: v === i + 1, d: { ...d, v: i + 1 } })).join('')}</div>` : ''}${h.type === 'list' ? `<div class="chips">${h.items.map(i => btn('item', esc(i.name), { cls: 'chip', pressed: !!(e && (e.items || []).includes(i.id)), d: { ...d, item: i.id } })).join('')}</div>` : ''}</li>`;
 }
-// Un segmento por hábito: se llena al cumplirlo.
-function ring(done, total, big = done, small = 'de ' + total) {
-  const C = 2 * Math.PI * 43, n = Math.min(total, 30), on = Math.round(done / total * n), step = C / n, gap = n > 1 ? Math.min(5, step * .4) : 0;
-  return `<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="${big} ${small}">${Array.from({ length: n }, (_, i) => `<circle class="${i < on ? 'v' : ''}" cx="50" cy="50" r="43" stroke-dasharray="${step - gap} ${C}" transform="rotate(${-90 + (i * step + gap / 2) / C * 360} 50 50)"/>`).join('')}<text x="50" y="49" text-anchor="middle" dominant-baseline="middle">${big}</text><text class="s" x="50" y="68" text-anchor="middle">${small}</text></svg>`;
+const ring = (done, total, big = `${done}/${total}`) => `<div class="ring" style="--p:${total ? done / total * 100 : 0}%" role="img" aria-label="${done} de ${total}"><b>${big}</b></div>`;
+function strip(date) {
+  const a = D.weekStart(date);
+  return `<nav class="strip" aria-label="Días">${D.range(a, D.add(a, 6)).map((d, i) => { const r = d > TODAY ? { due: 0 } : Logic.dayStats(S.habits, IDX, d); return `<button type="button" data-act="openDay" data-date="${d}" ${d > TODAY ? 'disabled' : ''} ${d === date ? 'aria-current="date"' : ''} aria-label="${cap(long(d))}${r.due ? ': ' + r.done + ' de ' + r.due : ''}" style="--p:${r.due ? r.done / r.due * 100 : 0}%"><span>${DIAS[i][0].toUpperCase()}</span><i>${Number(d.slice(8))}</i></button>`; }).join('')}</nav>`;
 }
 /* Hoy por momentos: primero lo de ahora, abierto; lo demás, plegado si hay muchos hábitos. */
 const MOMENTS = [['mañana', 'Mañana'], ['tarde', 'Tarde'], ['noche', 'Noche']];
@@ -57,24 +55,20 @@ V.hoy = () => {
   const fixed = list.filter(h => !Logic.isQuota(Logic.configAt(h, date).freq) && Logic.level(h, date, IDX) !== 'rest'), ok = fixed.filter(h => Logic.isDone(h, date, IDX)).length, left = fixed.length - ok;
   const j = S.journal.find(x => x.id === date), hr = new Date().getHours(), hi = hr < 6 ? 'Buenas noches' : hr < 13 ? 'Buenos días' : hr < 21 ? 'Buenas tardes' : 'Buenas noches';
   const groups = momentGroups(list, date);
-  const msg = !fixed.length ? ['Hoy vas a tu aire', 'Solo tienes hábitos sin día fijo.'] : !left ? ['¡Todo hecho!', 'Has cumplido lo de este día.'] : ok ? [left === 1 ? 'Te queda 1' : 'Te quedan ' + left, 'Vas bien. El mínimo también cuenta.'] : ['Empieza por el más fácil', plural(left, 'hábito', 'hábitos') + ' para este día.'];
   const wait = !list.length && first && first > date, days = wait ? D.diff(date, first) : 0;
-  const hero = list.length ? `${fixed.length ? ring(ok, fixed.length) : ''}<div><h2>${msg[0]}</h2><p>${msg[1]}</p></div>` : wait ? `${ring(0, days, days, days === 1 ? 'día' : 'días')}<div><h2>Empiezas el ${dt(first, { day: 'numeric', month: 'long' })}</h2><p>Ya tienes ${plural(mine.length, 'hábito preparado', 'hábitos preparados')}.</p><a class="btn" href="#habitos">Ver mis hábitos</a></div>` : '<div><h2>Día libre</h2><p>Ningún hábito toca este día.</p><a class="btn" href="#habitos">Elegir hábitos</a></div>';
-  return `<div class="cover">${head(date === TODAY ? hi + (yo() ? ', ' + esc(yo().name) : '') : cap(long(date)), date === TODAY ? cap(long(date)) : 'Estás viendo un día anterior. Puedes corregirlo.', `${date !== TODAY ? btn('goToday', 'Volver a hoy') : ''}${pager('day', short(date), date < TODAY)}`)}<div class="hero">${hero}</div></div>
+  const msg = wait ? `Empiezas el ${dt(first, { day: 'numeric', month: 'long' })}` : !list.length ? 'Día libre' : !fixed.length ? 'Hoy, a tu aire' : !left ? '¡Todo hecho!' : ok ? (left === 1 ? 'Te queda 1' : 'Te quedan ' + left) : plural(left, 'hábito', 'hábitos') + ' para hoy';
+  return `<div class="cover"><header class="top"><div><p class="muted">${date === TODAY ? hi + (yo() ? ', ' + esc(yo().name) : '') : cap(long(date))}</p><h1>${date === TODAY || !fixed.length ? msg : `${ok} de ${fixed.length} hechos`}</h1></div>${wait ? ring(0, days, `${days}<small>${days === 1 ? 'día' : 'días'}</small>`) : fixed.length ? ring(ok, fixed.length) : ''}</header>${strip(date)}${date !== TODAY ? btn('goToday', 'Volver a hoy', { cls: 'link' }) : ''}</div>
   <div class="cols"><section>
-    ${date === TODAY ? weekCard() : ''}${wait ? `<h2 class="gh">Mientras tanto</h2><div class="cat"><a class="pickc" href="#gimnasio">${icon('gimnasio')}<span><strong>Arma tu semana de gimnasio</strong><small>Qué músculo toca cada día</small></span></a><a class="pickc" href="#progreso" data-act="bodyGo">${icon('progreso')}<span><strong>Anota tu punto de partida</strong><small>Peso y medidas, para comparar después</small></span></a></div>` : ''}
-    ${groups.map(g => groupHtml(g, date, groups.length)).join('')}${list.length ? btn('moments', 'Cambiar el momento de mis hábitos', { cls: 'link' }) : ''}
+    ${date === TODAY ? weekCard() : ''}${wait ? `<h2 class="gh">Mientras tanto</h2><div class="cat"><a class="pickc" href="#habitos">${icon('habitos')}<span><strong>Revisa tus hábitos</strong><small>Tienes ${mine.length} preparados</small></span></a><a class="pickc" href="#gimnasio">${icon('gimnasio')}<span><strong>Arma tu semana de gimnasio</strong><small>Qué músculo toca cada día</small></span></a><a class="pickc" href="#progreso" data-act="bodyGo">${icon('progreso')}<span><strong>Anota tu punto de partida</strong><small>Peso y medidas, para comparar después</small></span></a></div>` : ''}
+    ${groups.map(g => groupHtml(g, date, groups.length)).join('')}${!list.length && !wait ? '<p class="muted">Ningún hábito toca este día. <a href="#habitos">Elegir hábitos</a></p>' : ''}
   </section><aside>${moodCard(date, j)}${date === TODAY ? foodCard() + sideToday() : ''}</aside></div>`;
 };
 const MOODS = ['Muy bajo', 'Bajo', 'Normal', 'Bueno', 'Muy bueno'];
 const scale = (name, v, date) => `<div class="scale" role="group" aria-label="${name === 'mood' ? 'Ánimo' : 'Energía'}">${MOODS.map((m, i) => btn('mood', i + 1, { cls: '', pressed: v === i + 1, aria: m, d: { k: name, v: i + 1, date } })).join('')}</div>`;
 const moodCard = (date, j = {}) => `<section class="card"><h2>¿Cómo estás?</h2><div class="kv"><span>Ánimo</span>${scale('mood', j.mood, date)}<span>Energía</span>${scale('energy', j.energy, date)}</div>${btn('writeDay', j.text ? 'Seguir escribiendo' : 'Escribir en el diario', { cls: 'link', d: { date } })}</section>`;
 function sideToday() {
-  const ws = D.weekStart(TODAY), c = Logic.compliance(S.habits, IDX, ws, TODAY, TODAY), p = Logic.compliance(S.habits, IDX, D.add(ws, -7), D.add(ws, -1), TODAY);
   const tips = Logic.insights(S, IDX, TODAY), goals = S.goals.filter(g => g.status === 'active').sort((a, b) => b.priority - a.priority || (a.dueDate < b.dueDate ? -1 : 1)).slice(0, 3);
-  return `<section class="card"><h2>Esta semana</h2><div class="week">${D.range(ws, D.add(ws, 6)).map((d, i) => { const r = d > TODAY ? null : Logic.dayStats(S.habits, IDX, d); return `<button type="button" data-act="openDay" data-date="${d}" ${d > TODAY ? 'disabled' : ''} aria-label="${cap(long(d))}${r && r.due ? ': ' + r.done + ' de ' + r.due : ''}"><span>${DIAS[i][0].toUpperCase()}</span><i class="sw ${heat(r && r.rate)}"></i></button>`; }).join('')}</div>
-    <p class="muted">${c.rate == null ? 'La semana acaba de empezar.' : pct(c.rate) + ' cumplido hasta ahora.'}${p.rate == null ? '' : ' La pasada: ' + pct(p.rate) + '.'}</p></section>
-  ${tips.length ? tipCard(tips[0]) : ''}
+  return `${tips.length ? tipCard(tips[0]) : ''}
   ${goals.length ? `<section class="card"><h2>Objetivos</h2>${goals.map(g => { const x = Logic.goalDiagnosis(g, IDX, S.habits, TODAY); return `<a class="mini" href="#objetivos"><span>${esc(g.title)}</span><span>${pct(x.progress)}</span>${bar(x.progress, 'Avance ' + pct(x.progress))}</a>`; }).join('')}</section>` : ''}`;
 }
 const levelCard = () => { const i = Logic.levelInfo(Logic.xpTotal(S.habits, IDX)); return `<section class="card"><h2>Nivel ${i.level}</h2>${bar(i.progress, 'Progreso de nivel')}<p class="muted">Faltan ${fmt(i.next - Logic.xpTotal(S.habits, IDX), 0)} puntos para el nivel ${i.level + 1}</p></section>`; };
@@ -104,20 +98,25 @@ V.calendario = () => {
 
 /* ---------- Hábitos ---------- */
 V.habitos = () => {
-  const tab = S.habits.length ? ui.habTab : 'elegir', old = S.habits.filter(h => h.archivedAt).length;
-  const top = head('Hábitos', tab === 'elegir' ? 'Toca uno para decidir cuánto, cuándo y cómo calificarlo.' : 'Toca uno para ver su historial.', btn('newHabit', 'Crear el mío', { cls: 'btn primary' })) + (S.habits.length ? seg('habTab', [['mios', 'Mis hábitos'], ['elegir', 'Elegir hábitos']], tab, 'Sección') : '');
+  const tab = S.habits.length ? ui.habTab : 'elegir', gone = ui.hState === 'archived', names = new Set(S.habits.filter(h => !h.archivedAt).map(h => plain(h.name)));
+  const top = head('Hábitos', '', S.habits.length ? seg('habTab', [['mios', 'Los míos'], ['elegir', 'Añadir']], tab, 'Sección') : '');
   if (tab === 'elegir') {
-    const own = new Set(S.habits.filter(h => !h.archivedAt).map(h => h.name.toLocaleLowerCase('es'))), cats = CATEGORIES.filter(c => !ui.cat || c.id === ui.cat);
-    return `${top}<div class="chips" role="group" aria-label="Tema">${[{ id: '', name: 'Todos' }, ...CATEGORIES].map(c => btn('cat', c.name, { cls: 'chip', pressed: ui.cat === c.id, d: { v: c.id } })).join('')}</div>
-    ${cats.map(c => `<h2 class="gh">${c.name}</h2><div class="cat">${TEMPLATES.map((t, i) => t.categoryId !== c.id ? '' : btn('design', `<span class="em" aria-hidden="true">${t.icon}</span><span><strong>${t.name}</strong><small>${own.has(t.name.toLocaleLowerCase('es')) ? 'Ya lo tienes' : planHtml(t, t)}</small></span>`, { cls: 'pickc', d: { i } }).replace('<button', `<button style="--c:var(--s${c.color})"`)).join('')}</div>`).join('')}`;
+    const cats = CATEGORIES.filter(c => !ui.cat || c.id === ui.cat);
+    return `${top}<div class="chips slide" role="group" aria-label="Tema">${[{ id: '', name: 'Todos' }, ...CATEGORIES].map(c => btn('cat', c.name, { cls: 'chip', pressed: ui.cat === c.id, d: { v: c.id } })).join('')}</div>
+    <p class="muted">Toca + para añadirlo ya, o el nombre para ajustarlo antes. ${btn('newHabit', 'Crear uno desde cero', { cls: 'link' })}</p>
+    ${cats.map(c => `<h2 class="gh">${c.name}</h2><ul class="habits two-c">${TEMPLATES.map((t, i) => { const has = names.has(plain(t.name)); return t.categoryId !== c.id ? '' : `<li class="habit" style="--c:var(--s${c.color})"><button type="button" class="hname" data-act="design" data-i="${i}"><span class="em" aria-hidden="true">${t.icon}</span><span><strong>${t.name}</strong><small>${planHtml(t, t)}</small></span></button><div class="ctl">${has ? `<span class="has">${icon('check')}<small>Lo tienes</small></span>` : btn('quickAdd', icon('plus'), { cls: 'tick add', aria: 'Añadir ' + t.name, d: { i } })}</div></li>`; }).join('')}</ul>`).join('')}`;
   }
-  const l = sorted(S.habits).filter(h => (ui.hState === 'archived') === !!h.archivedAt), ws = D.weekStart(TODAY);
-  return `${top}<ul class="habits">${l.map(h => { const paused = (h.pauses || []).some(p => !p.to), k = Logic.streak(h, IDX, TODAY);
-    return `<li class="habit" style="${colorOf(h.categoryId)}"><button type="button" class="hname" data-act="habitInfo" data-id="${esc(h.id)}">${bubble(h)}<span><strong>${esc(h.name)}</strong><small>${planHtml(h)}${h.startDate > TODAY ? ' · empieza el ' + short(h.startDate) : ''}${h.archivedAt ? ' · archivado' : paused ? ' · en pausa' : k.current > 1 ? ' · racha de ' + streakText(k.current, k.unit) : ''}</small></span></button>
-    <div class="ctl">${ui.order ? ib('move', 'up', 'Subir ' + h.name, { id: h.id, n: -1 }) + ib('move', 'down', 'Bajar ' + h.name, { id: h.id, n: 1 }) : btn('editHabit', 'Cambiar', { cls: 'btn small', d: { id: h.id } })}</div>
-    <div class="days" aria-hidden="true">${D.range(ws, D.add(ws, 6)).map((d, i) => `<span class="${d > TODAY || !Logic.isScheduled(h, d) ? 'off' : Logic.isDone(h, d, IDX) ? 'ok' : ''}">${DIAS[i][0].toUpperCase()}</span>`).join('')}</div></li>`; }).join('') || '<li class="muted">No hay ninguno aquí.</li>'}</ul>
-  <div class="row">${l.length > 1 ? btn('order', ui.order ? 'Terminar de ordenar' : 'Cambiar el orden', { cls: 'link' }) : ''}${old || ui.hState === 'archived' ? btn('archived', ui.hState === 'archived' ? 'Ver los activos' : 'Ver archivados (' + old + ')', { cls: 'link' }) : ''}${btn('moments', 'Momento del día', { cls: 'link' })}${btn('reminders', 'Horas de aviso', { cls: 'link' })}${btn('categories', 'Categorías', { cls: 'link' })}</div>`;
+  const l = sorted(S.habits).filter(h => gone === !!h.archivedAt), row = h => { const paused = (h.pauses || []).some(p => !p.to), k = Logic.streak(h, IDX, TODAY);
+    return `<li class="habit" style="${colorOf(h.categoryId)}"><button type="button" class="hname" data-act="habitInfo" data-id="${esc(h.id)}">${bubble(h)}<span><strong>${esc(h.name)}</strong><small>${planHtml(h)}${paused && !gone ? ' · en pausa' : k.current > 1 ? ' · racha de ' + streakText(k.current, k.unit) : ''}</small></span></button>
+    <div class="ctl">${ui.order ? ib('move', 'up', 'Subir ' + h.name, { id: h.id, n: -1 }) + ib('move', 'down', 'Bajar ' + h.name, { id: h.id, n: 1 }) : `<span class="go" aria-hidden="true">${icon('next')}</span>`}</div></li>`; };
+  const first = l.map(h => h.startDate).sort()[0], parts = ui.order || gone ? [['', l]] : [...MOMENTS, ['', 'A cualquier hora']].map(([m, t]) => [t, l.filter(h => (h.moment || '') === m)]).filter(x => x[1].length);
+  return `${top}<div class="row between"><p class="muted">${gone ? 'Archivados. Su historial sigue guardado.' : ui.order ? 'Usa las flechas para ordenar.' : `${plural(l.length, 'hábito', 'hábitos')}${first && first > TODAY ? ', desde el ' + dt(first, { day: 'numeric', month: 'long' }) : ''}`}</p>${ui.order ? btn('order', 'Listo', { cls: 'btn small primary' }) : gone ? btn('archived', 'Volver', { cls: 'btn small' }) : btn('organize', 'Organizar', { cls: 'btn small' })}</div>
+  ${parts.map(([t, x]) => `${t ? `<h2 class="gh">${t}</h2>` : ''}<ul class="habits two-c">${x.map(row).join('') || '<li class="muted">No hay ninguno aquí.</li>'}</ul>`).join('')}`;
 };
+function organizeDialog() {
+  const old = S.habits.filter(h => h.archivedAt).length, r = (act, t, s) => `<li><button type="button" data-act="${act}"><strong>${t}</strong><small>${s}</small></button></li>`;
+  dialog('Organizar', `<ul class="rows">${r('moments', 'Momento del día', 'Mañana, tarde o noche')}${r('reminders', 'Horas de aviso', 'Para que el teléfono te lo recuerde')}${r('order', 'Orden', 'Cuál va primero')}${r('categories', 'Categorías', 'Nombres y colores')}${old ? r('archived', 'Archivados', plural(old, 'hábito', 'hábitos')) : ''}</ul>`);
+}
 const MEASURE = [['check', '✓', 'Sí o no', 'Lo hice o no lo hice'], ['number', '123', 'Una cantidad', 'Páginas, km, vasos…'], ['duration', '⏱', 'Minutos', 'Cuánto tiempo le dediqué'], ['rating', '★', 'Una nota', 'Qué tal me ha salido'], ['list', '☰', 'Varios pasos', 'Una lista para ir marcando'], ['workout', '🏋️', 'Un entrenamiento', 'Se marca solo al entrenar']];
 const stepper = (name, v, by, label) => `<span class="stepper">${ib('bump', 'minus', 'Menos ' + label, { name, by: -by }, 'round')}<input name="${name}" value="${esc(String(v == null ? '' : v).replace('.', ','))}" inputmode="decimal" autocomplete="off" aria-label="${label}">${ib('bump', 'plus', 'Más ' + label, { name, by }, 'round')}</span>`;
 function habitForm(h, preset) {
@@ -202,6 +201,7 @@ function entryDialog(h, date) {
   const e = IDX.get(Logic.entryId(h.id, date)) || {}, simple = ['check', 'workout', 'list'].includes(h.type), quota = Logic.isQuota(Logic.configAt(h, date).freq), used = Logic.restsUsed(h, IDX, date);
   dialog(esc(h.name), `<form data-form="entry" data-id="${esc(h.id)}" data-date="${date}" class="form"><p class="muted">${cap(long(date))}</p>
   ${simple ? `<p>${LEVELS[Logic.level(h, date, IDX)]}${h.type === 'list' ? '. Marca las actividades desde Hoy.' : ''}</p>${h.type === 'list' ? '' : `<label class="chk"><input type="checkbox" name="done" ${e.value > 0 && !e.rest ? 'checked' : ''} ${e.auto ? 'disabled' : ''}> Hecho</label>${e.auto ? '<p class="muted">Se cumple solo gracias al entrenamiento registrado ese día.</p>' : ''}`}` : field(h.type === 'rating' ? 'Nota del 1 al ' + h.scale : 'Cuánto, en ' + esc(h.unit || 'unidades'), input('value', e.rest ? '' : e.value || '', 'inputmode="decimal" autocomplete="off"'))}
+  ${isNum(h) && !e.value && !/Total$/.test(Logic.configAt(h, date).freq.kind) ? btn('fillGoal', `Poner mi meta: ${fmt(Logic.configAt(h, date).goals.target)} ${esc(h.unit)}`, { cls: 'chip', d: { v: Logic.configAt(h, date).goals.target } }) : ''}
   ${field('Nota', `<textarea name="note" rows="2" maxlength="500">${esc(e.note)}</textarea>`)}
   ${quota || e.auto ? '' : `<label class="chk"><input type="checkbox" name="rest" ${e.rest ? 'checked' : ''} ${!e.rest && used >= Logic.MAX_REST ? 'disabled' : ''}> Día de descanso</label><p class="muted">Protege la racha sin sumar. ${used} de ${Logic.MAX_REST} usados este mes. Para algo más largo, pausa el hábito.</p>`}
   <p class="err" role="alert"></p><footer>${btn('closeDialog', 'Cancelar')}<button class="btn primary">Guardar</button></footer></form>`);
@@ -256,9 +256,11 @@ V.gimnasio = () => {
   const own = S.exercises.filter(e => !findCat(e.name)), count = g => CATALOGO.filter(c => c.group === g).length + own.filter(e => groupOf(e) === g).length;
   const ws = doneWorkouts().filter(x => x.date === TODAY), items = ws.flatMap(x => x.items), done = g => items.filter(i => groupOf(exOf(i.exerciseId)) === g).length, rs = S.routines.filter(r => r.days.includes(D.dow(TODAY)) && !ws.some(x => x.routineId === r.id));
   const wk = gymWeek().days, week = g => wk.some(d => d.done.includes(g));
-  return head('Entrenar', '', tabs) + weekGym()
+  return head('Entrenar', '', tabs)
   + rs.map(r => `<section class="card today"><p class="tag">Hoy te toca</p><h2>${esc(r.name)}</h2><p class="muted">${routineText(r)}</p>${btn('startRoutine', 'Empezar', { cls: 'btn primary', d: { id: r.id } })}</section>`).join('')
-  + `<div><h2 class="ask">${items.length ? '¿Qué más vas a hacer?' : rs.length ? 'O elige un músculo' : '¿Qué vas a entrenar hoy?'}</h2><p class="muted">Toca un músculo, elige el ejercicio y escribe tus kilos.</p></div>
+  + (rs.length ? '' : recoCard())
+  + weekGym()
+  + `<div><h2 class="ask">${items.length ? '¿Qué más vas a hacer?' : 'O elige tú el músculo'}</h2><p class="muted">Toca un músculo, elige el ejercicio y escribe tus kilos.</p></div>
   <div class="muscles">${GRUPOS.filter(g => count(g[0])).map(g => { const n = done(g[0]); return `<button type="button" data-act="goMus" data-v="${g[0]}" class="${n || week(g[0]) ? 'on' : ''}"><strong>${g[1]}</strong><small>${n ? `✓ ${n} hoy` : week(g[0]) ? '✓ esta semana' : plural(count(g[0]), 'ejercicio', 'ejercicios')}</small></button>`; }).join('')}<button type="button" data-act="goMus" data-v=""><strong>Buscar</strong><small>por nombre</small></button></div>`
   + (items.length ? `<section class="card today"><h2>Hoy llevas ${plural(items.length, 'ejercicio', 'ejercicios')}</h2><ul class="list">${items.map(i => { const e = exOf(i.exerciseId); return `<li><button type="button" class="hname" data-act="exLog" data-n="${esc(e.name)}"><span><strong>${esc(e.name)}</strong><small>${i.sets.filter(x => x.done).map(x => setText(x, e.kind)).join(' · ')}</small></span></button></li>`; }).join('')}</ul><div class="row">${ws.map(x => btn('workoutInfo', ws.length > 1 ? 'Corregir ' + esc(x.name) : 'Ver o corregir', { cls: 'btn small', d: { id: x.id } })).join('')}${btn('gymProgress', 'Ver cómo mejoro', { cls: 'btn small' })}</div></section>` : '');
 };

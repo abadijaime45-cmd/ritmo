@@ -137,7 +137,7 @@ const A = {
   async step(d) { const h = habit(d.id), date = ui.date || TODAY, e = S.entries.find(x => x.id === Logic.entryId(h.id, date)), v = Math.round(((e && e.value || 0) + Number(d.n) * (h.step || 1)) * 100) / 100; await setEntry(h, date, { value: Math.max(0, h.type === 'percent' ? Math.min(100, v) : v), rest: false }, true); },
   async rate(d) { const h = habit(d.id), date = ui.date || TODAY, e = S.entries.find(x => x.id === Logic.entryId(h.id, date)), v = Number(d.v); await setEntry(h, date, { value: e && e.value === v ? 0 : v, rest: false }, true); },
   bump(d) { const f = $('#dlg form'), i = f.elements[d.name], by = Number(d.by) * (d.name === 'target' && f.elements.type.value !== 'rating' && f.elements.type.value !== 'list' ? (num(f.elements.step.value) || 1) / Math.abs(Number(d.by)) : 1); i.value = String(Math.max(0, Math.round(((num(i.value) || 0) + by) * 100) / 100)).replace('.', ','); syncHabitForm(f); },
-  habTab(d) { ui.habTab = d.v; render(); }, cat(d) { ui.cat = d.v; render(); }, order() { ui.order = !ui.order; render(); }, archived() { ui.hState = ui.hState === 'archived' ? 'active' : 'archived'; ui.order = false; render(); },
+  habTab(d) { ui.habTab = d.v; render(); }, cat(d) { ui.cat = d.v; render(); }, order() { closeDialog(); ui.order = !ui.order; render(); }, archived() { closeDialog(); ui.hState = ui.hState === 'archived' ? 'active' : 'archived'; ui.order = false; render(); },
   design: d => habitForm(habitFromTemplate(TEMPLATES[d.i], uid(), TODAY, S.habits.length)),
   async item(d) { const h = habit(d.id), date = ui.date || TODAY, e = S.entries.find(x => x.id === Logic.entryId(h.id, date)), cur = e && e.items || [], items = cur.includes(d.item) ? cur.filter(i => i !== d.item) : cur.concat(d.item); await setEntry(h, date, { items, value: items.length, rest: false }, true); },
   entry(d) { const date = d.date || ui.date || TODAY; entryDialog(habit(d.id), date); },
@@ -202,7 +202,15 @@ const A = {
   exLog: d => logForm(d.n), logAdd() { const f = $('#dlg form'); $('.logs', f).insertAdjacentHTML('beforeend', logRow(f.draft.kind)); $('.lr:last-child input', f).focus(); },
   logRepeat() { const f = $('#dlg form'); f.last.sets.forEach((s, i) => { const row = f.querySelectorAll('.lr:not(.lh)')[i]; if (row) row.querySelectorAll('input').forEach(x => { x.value = s[x.name] ? String(s[x.name]).replace('.', ',') : ''; }); }); },
   foodAdd: d => foodDialog(d.date, d.m || mealNow()), foodEdit: d => { const f = foodOf(d.date).find(x => x.id === d.id); if (f) foodDialog(d.date, f.m, f); }, foodToday() { ui.foodDate = null; render(); },
-  foodPick(d) { const t = $('#dlg textarea'), v = t.value.trim(); t.value = v ? v + ', ' + d.t : d.t; }, foodDay(d) { ui.foodDate = d.date === TODAY ? null : d.date; render(true); },
+  meal(d) { ui.meal = d.v; ui.ideaN = 0; render(); }, foodAll() { ui.foodAll = !ui.foodAll; render(); }, ideaMore() { ui.ideaN++; render(); }, ideaF(d) { ui.ideaF = d.v; ui.ideaN = 0; render(); }, foodAvoid: () => avoidDialog(),
+  // Tocar otra vez lo quita: no hace falta abrir nada para corregir.
+  async foodTap(d) { const date = ui.foodDate || TODAY, m = ui.meal || mealNow(), l = foodOf(date), x = l.find(f => f.m === m && plain(f.t) === plain(d.t)); if (await putFood(date, x ? l.filter(f => f !== x) : [...l, { id: uid(), m, t: d.t }])) render(); },
+  async foodQuick(d) { const date = ui.foodDate || TODAY, m = ui.meal || mealNow(), l = foodOf(date); if (!await putFood(date, [...l, { id: uid(), m, t: d.t }])) return; render(); toast(`Anotado en ${mealName(m).toLowerCase()}.`, async () => { await putFood(date, l); render(); }); },
+  recoMore() { ui.recoN++; render(); }, recoOpen() { ui.recoOpen = true; render(); },
+  async recoStart() { if (activeWorkout()) return startWorkout(); const r = recoGym(), l = recoItems(r.groups), add = l.filter(i => !S.exercises.some(e => e.id === i.ex.id)); if (add.length && !await save(...add.map(i => ['exercises', 'put', i.ex]))) return; await startWorkout(muscles(r.groups.slice(0, 4)), null, l.map(i => workoutItem(i.ex.id, i.sets))); },
+  fillGoal(d) { $('#dlg form').elements.value.value = String(d.v).replace('.', ','); }, organize: () => organizeDialog(),
+  async quickAdd(d) { const on = activeHabits(), first = on.map(h => h.startDate).sort()[0], h = habitFromTemplate(TEMPLATES[d.i], uid(), first && first > TODAY ? first : TODAY, S.habits.length); if (!await put('habits', h)) return; render(); toast(`«${h.name}» añadido.`, async () => { await save(['habits', 'del', h.id]); render(); }); },
+  foodDay(d) { ui.foodDate = d.date === TODAY ? null : d.date; render(true); },
   foodMove(d) { const k = D.add(ui.foodDate || TODAY, Number(d.n)); ui.foodDate = k >= TODAY ? null : k; render(); },
   async foodDel(d) { const old = foodOf(d.date); if (!await putFood(d.date, old.filter(x => x.id !== d.id))) return; closeDialog(); render(); toast('Quitado.', async () => { await putFood(d.date, old); render(); }); },
   gymDay: d => gymDayDialog(Number(d.i)), async gymSample() { if (await put('settings', { id: 'gym', days: EJEMPLO })) { render(); toast('Listo. Toca un día para cambiarlo.'); } }, bodyGo() { ui.progTab = 'cuerpo'; location.hash = 'progreso'; },
@@ -324,6 +332,7 @@ const F = {
     closeDialog(); render(); toast(before && top(sets) > before ? `¡Nuevo récord en ${e.name}! ${fmt(top(sets), 2)}${UNIT[k]}, antes ${fmt(before, 2)}.` : `${e.name} guardado. Lo verás en Progreso.`);
   },
   async food(f, v) { const t = v.t.trim(), l = foodOf(f.dataset.date), id = f.dataset.id; if (!t) return 'Escribe qué comiste.'; if (!await putFood(f.dataset.date, id ? l.map(x => x.id === id ? { ...x, m: v.m, t } : x) : [...l, { id: uid(), m: v.m, t }])) return; closeDialog(); render(); },
+  async foodAvoid(f) { if (!await put('settings', { id: 'comida', no: [...f.querySelectorAll('[name=no]:checked')].map(x => x.value) })) return; closeDialog(); render(); },
   async gymDay(f) { const days = { ...gymPlan(), [f.dataset.i]: [...f.querySelectorAll('[name=g]:checked')].map(x => x.value) }; if (!await put('settings', { id: 'gym', days })) return; closeDialog(); render(); },
   async moneyGoal(f, v) { const n = num(v.goal); if (v.goal.trim() && !n) return 'Escribe una cantidad mayor que cero.'; if (!await put('habits', { ...habit(f.dataset.id), yearGoal: n || null })) return; closeDialog(); render(); toast('Meta guardada.'); },
   async body(f, v) {

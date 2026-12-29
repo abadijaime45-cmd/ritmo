@@ -61,6 +61,7 @@ También puedes abrir `http://localhost:5178/tests/`.
 | `js/resumen.js` | Progreso: semana, dinero y cuerpo |
 | `js/semana.js` | Entrenar: plan de la semana |
 | `js/comida.js` | Diario de comida |
+| `js/ideas.js` | Recomendaciones de comida y de entrenamiento |
 | `js/app.js` | Acciones y arranque |
 | `js/ui.js` | Utilidades y gráficas |
 | `js/demo.js` | Plantillas y datos de demostración |
