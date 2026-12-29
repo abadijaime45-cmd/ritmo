@@ -95,7 +95,7 @@ function demoData(today) {
       if (h.name === 'Estudiar') v = hit ? 45 + Math.round(r * 4) * 15 : 0; else if (h.type === 'rating') v = hit ? 3 + Math.round(r * 2) : 2; else if (h.unit === 'horas') v = hit ? 7.5 + Math.round(r * 2) / 2 : 5.5; else v = h.unit === 'L' ? Math.round(v * 2) / 2 : Math.round(v);
       if (v) add(h, d, v); if (hit && h.name === 'Dormir') good = 1;
     });
-    if (rnd() < .8 || D.dow(d) === 6) journal.push({ id: d, date: d, mood: Math.min(5, Math.max(1, Math.round(2.7 + good * .9 + rnd()))), energy: Math.min(5, Math.max(1, Math.round(2.5 + good + rnd()))), text: '', ...(D.dow(d) === 6 ? { body: { weight: Math.round((80.5 - n / days.length * 2.4 + rnd() * .6) * 10) / 10, waist: Math.round(90 - n / days.length * 3) } } : {}) });
+    if (rnd() < .8 || D.dow(d) === 6) journal.push({ id: d, date: d, mood: Math.min(5, Math.max(1, Math.round(2.7 + good * .9 + rnd()))), energy: Math.min(5, Math.max(1, Math.round(2.5 + good + rnd()))), text: '', ...(n > days.length - 12 ? { food: [['desayuno', ['Huevos con jamón y café', 'Avena con plátano'][n % 2]], ['comida', ['Pollo con arroz y ensalada', 'Carne asada con verduras', 'Pasta con atún'][n % 3]], ['cena', ['Quesadillas y fruta', 'Yogur con nueces'][n % 2]]].map(([m, t], i) => ({ id: d + i, m, t })) } : {}), ...(D.dow(d) === 6 ? { body: { weight: Math.round((80.5 - n / days.length * 2.4 + rnd() * .6) * 10) / 10, waist: Math.round(90 - n / days.length * 3) } } : {}) });
     if ([0, 2, 4].includes(D.dow(d)) && rnd() < .85) {
       const k = Math.floor(n / 14), A = D.dow(d) !== 2, set = (w, r) => ({ weight: w, reps: r, rpe: 8, done: true }), reps = 6 + Math.floor((n % 14) / 4);
       const ex = A ? [['ex-0', 60 + k * 2.5], ['ex-1', 45 + k * 2.5]] : [['ex-2', 70 + k * 5], ['ex-3', 40 + k * 2.5]];
@@ -109,6 +109,6 @@ function demoData(today) {
     goals: [
       { id: 'demo-g1', title: 'Leer 1.500 páginas', why: 'Recuperar el gusto por la lectura', horizon: 'quarter', startDate: start, dueDate: D.add(today, 30), priority: 2, difficulty: 2, status: 'active', mode: 'habit', sumHabitId: by('Leer').id, target: 1500, habitIds: [by('Leer').id], milestones: [] },
       { id: 'demo-g2', title: 'Lanzar la primera versión del proyecto', why: '', horizon: 'quarter', startDate: D.add(today, -60), dueDate: D.add(today, 30), priority: 3, difficulty: 3, status: 'active', mode: 'milestones', habitIds: [by('Mi proyecto').id], milestones: ['Definir el alcance', 'Prototipo', 'Probar con 3 personas', 'Publicar'].map((title, i) => ({ id: 'm' + i, title, done: i < 1 })) }],
-    reviews: [], rewards: [{ id: 'demo-r', title: 'Un libro nuevo', cost: 500, claimed: [] }], challenges: [], decisions: [], plans: [], settings: [{ id: 'main', theme: 'auto', gamify: true, dayEndsAt: 0 }]
+    reviews: [], rewards: [{ id: 'demo-r', title: 'Un libro nuevo', cost: 500, claimed: [] }], challenges: [], decisions: [], plans: [], settings: [{ id: 'main', theme: 'auto', gamify: true, dayEndsAt: 0 }, { id: 'gym', days: { 0: ['pecho', 'cuadriceps'], 2: ['espalda'], 4: ['pecho', 'cuadriceps'], 5: ['hombros', 'abdomen'] } }]
   };
 }

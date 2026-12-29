@@ -201,6 +201,11 @@ const A = {
   exProgress(d) { closeDialog(); ui.exId = d.id; ui.pMus = ui.progTab === 'ejercicio' && route() === 'progreso' ? ui.pMus : ''; ui.progTab = 'ejercicio'; const go = () => { render(); const t = $('#ex-sel'); if (t) t.scrollIntoView({ block: 'start' }); }; if (route() === 'progreso') go(); else { location.hash = 'progreso'; setTimeout(go, 60); } },
   exLog: d => logForm(d.n), logAdd() { const f = $('#dlg form'); $('.logs', f).insertAdjacentHTML('beforeend', logRow(f.draft.kind)); $('.lr:last-child input', f).focus(); },
   logRepeat() { const f = $('#dlg form'); f.last.sets.forEach((s, i) => { const row = f.querySelectorAll('.lr:not(.lh)')[i]; if (row) row.querySelectorAll('input').forEach(x => { x.value = s[x.name] ? String(s[x.name]).replace('.', ',') : ''; }); }); },
+  foodAdd: d => foodDialog(d.date, d.m || mealNow()), foodEdit: d => { const f = foodOf(d.date).find(x => x.id === d.id); if (f) foodDialog(d.date, f.m, f); }, foodToday() { ui.foodDate = null; render(); },
+  foodPick(d) { const t = $('#dlg textarea'), v = t.value.trim(); t.value = v ? v + ', ' + d.t : d.t; }, foodDay(d) { ui.foodDate = d.date === TODAY ? null : d.date; render(true); },
+  foodMove(d) { const k = D.add(ui.foodDate || TODAY, Number(d.n)); ui.foodDate = k >= TODAY ? null : k; render(); },
+  async foodDel(d) { const old = foodOf(d.date); if (!await putFood(d.date, old.filter(x => x.id !== d.id))) return; closeDialog(); render(); toast('Quitado.', async () => { await putFood(d.date, old); render(); }); },
+  gymDay: d => gymDayDialog(Number(d.i)), async gymSample() { if (await put('settings', { id: 'gym', days: EJEMPLO })) { render(); toast('Listo. Toca un día para cambiarlo.'); } }, bodyGo() { ui.progTab = 'cuerpo'; location.hash = 'progreso'; },
   weekOpen(d) { ui.progTab = 'semana'; ui.week = d.a; setSettings({ weekSeen: d.a }); location.hash = 'progreso'; }, weekMove(d) { const k = D.add(ui.week || D.weekStart(TODAY), 7 * Number(d.n)); ui.week = k >= D.weekStart(TODAY) ? null : k; render(); },
   moneyGoal: d => moneyGoalDialog(habit(d.id), d.y), body(d) { ui.body = d.v; render(); }, bodyForm: d => bodyDialog(d.date),
   reminders: () => remindersDialog(), moments: () => momentsDialog(), sect(d) { ui.sect[d.id] = !d.open; render(); },
@@ -318,6 +323,8 @@ const F = {
     if (!await save(...(S.exercises.some(x => x.id === e.id) ? [] : [['exercises', 'put', e]]), ['workouts', 'put', w])) return;
     closeDialog(); render(); toast(before && top(sets) > before ? `¡Nuevo récord en ${e.name}! ${fmt(top(sets), 2)}${UNIT[k]}, antes ${fmt(before, 2)}.` : `${e.name} guardado. Lo verás en Progreso.`);
   },
+  async food(f, v) { const t = v.t.trim(), l = foodOf(f.dataset.date), id = f.dataset.id; if (!t) return 'Escribe qué comiste.'; if (!await putFood(f.dataset.date, id ? l.map(x => x.id === id ? { ...x, m: v.m, t } : x) : [...l, { id: uid(), m: v.m, t }])) return; closeDialog(); render(); },
+  async gymDay(f) { const days = { ...gymPlan(), [f.dataset.i]: [...f.querySelectorAll('[name=g]:checked')].map(x => x.value) }; if (!await put('settings', { id: 'gym', days })) return; closeDialog(); render(); },
   async moneyGoal(f, v) { const n = num(v.goal); if (v.goal.trim() && !n) return 'Escribe una cantidad mayor que cero.'; if (!await put('habits', { ...habit(f.dataset.id), yearGoal: n || null })) return; closeDialog(); render(); toast('Meta guardada.'); },
   async body(f, v) {
     if (!D.isKey(v.date) || v.date > TODAY) return 'Elige una fecha que no sea futura.';

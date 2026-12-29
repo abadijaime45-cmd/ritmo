@@ -1,7 +1,7 @@
 /* Estado en memoria, utilidades de interfaz y gráficas. */
 const { D, DIAS } = Logic;
 let S = {}, IDX = new Map(), TODAY = D.today();
-const ui = { date: null, calMode: 'month', calDate: null, gymTab: 'entrenar', range: 28, fCat: '', fHabit: '', fGoal: '', habTab: 'mios', cat: '', hState: 'active', order: false, sect: {}, timer: null, exId: '', mus: 'pecho', musQ: '', progTab: 'habitos', week: null, body: 'weight', pMus: '' };
+const ui = { date: null, calMode: 'month', calDate: null, gymTab: 'entrenar', range: 28, fCat: '', fHabit: '', fGoal: '', habTab: 'mios', cat: '', hState: 'active', order: false, sect: {}, timer: null, exId: '', mus: 'pecho', musQ: '', progTab: 'habitos', week: null, foodDate: null, body: 'weight', pMus: '' };
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
@@ -25,6 +25,7 @@ const isDemo = () => DB.name === 'ritmo-demo';
 const PATHS = {
   hoy: 'M4 12.5l5 5L20 6.5', calendario: 'M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4', habitos: 'M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5', objetivos: 'M12 3v18M12 4h8l-2.5 3.5L20 11h-8',
   gimnasio: 'M3 9.5v5M6.5 7v10M17.5 7v10M21 9.5v5M6.5 12h11', progreso: 'M4 20V11M10 20V4M16 20v-6M21 20H3', reflexion: 'M5 4h14v16H5zM9 9h6M9 13h6', logros: 'M7 4h10v5a5 5 0 01-10 0zM12 14v6M8.5 20h7', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', mas: 'M5 12h.5M12 12h.5M19 12h.5',
+  comida: 'M7 3v6a2.5 2.5 0 005 0V3M9.5 3v18M17 21V3c-2.6 1.6-3.6 4.4-3.6 9H17',
   prev: 'M14.5 5l-7 7 7 7', next: 'M9.5 5l7 7-7 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', dots: 'M5 12h.5M12 12h.5M19 12h.5', check: 'M4 12.5l5 5L20 6.5', close: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6'
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
