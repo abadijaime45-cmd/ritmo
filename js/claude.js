@@ -24,6 +24,8 @@ const Nube = (() => {
       const s = id.split('~')[0], rows = clone(mine[s].filter(r => bucket(s, r) === id));
       await db.doc(col + '/' + id).set({ rows }); docs.set(id, rows);
     }
+    const av = [{ zona: Intl.DateTimeFormat().resolvedOptions().timeZone, dias: Logic.alerts(S.habits, IDX, TODAY, 30) }], flat = x => JSON.stringify(x, (k, v) => v && v.constructor === Object ? Object.fromEntries(Object.entries(v).sort()) : v);
+    if (flat(av) !== flat(docs.get('avisos') || 0)) { await db.doc(col + '/avisos').set({ rows: av }); docs.set('avisos', av); }
     at = Date.now();
   }
   function now() {

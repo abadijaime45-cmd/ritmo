@@ -202,7 +202,7 @@ const A = {
   exLog: d => logForm(d.n), logAdd() { const f = $('#dlg form'); $('.logs', f).insertAdjacentHTML('beforeend', logRow(f.draft.kind)); $('.lr:last-child input', f).focus(); },
   logRepeat() { const f = $('#dlg form'); f.last.sets.forEach((s, i) => { const row = f.querySelectorAll('.lr:not(.lh)')[i]; if (row) row.querySelectorAll('input').forEach(x => { x.value = s[x.name] ? String(s[x.name]).replace('.', ',') : ''; }); }); },
   foodAdd: d => foodDialog(d.date, d.m || mealNow()), foodEdit: d => { const f = foodOf(d.date).find(x => x.id === d.id); if (f) foodDialog(d.date, f.m, f); }, foodToday() { ui.foodDate = null; render(); },
-  meal(d) { ui.meal = d.v; ui.ideaN = 0; render(); }, foodAll() { ui.foodAll = !ui.foodAll; render(); }, ideaMore() { ui.ideaN++; render(); }, ideaF(d) { ui.ideaF = d.v; ui.ideaN = 0; render(); }, foodAvoid: () => avoidDialog(),
+  meal(d) { ui.meal = d.v; ui.ideaN = 0; ui.ideaAll = false; render(); }, foodAll() { ui.foodAll = !ui.foodAll; render(); }, ideaMore() { ui.ideaN++; render(); }, ideaAll() { ui.ideaAll = !ui.ideaAll; render(); }, ideaF(d) { ui.ideaF = d.v; ui.ideaN = 0; ui.ideaAll = false; render(); }, foodAvoid: () => avoidDialog(),
   // Tocar otra vez lo quita: no hace falta abrir nada para corregir.
   async foodTap(d) { const date = ui.foodDate || TODAY, m = ui.meal || mealNow(), l = foodOf(date), x = l.find(f => f.m === m && plain(f.t) === plain(d.t)); if (await putFood(date, x ? l.filter(f => f !== x) : [...l, { id: uid(), m, t: d.t }])) render(); },
   async foodQuick(d) { const date = ui.foodDate || TODAY, m = ui.meal || mealNow(), l = foodOf(date); if (!await putFood(date, [...l, { id: uid(), m, t: d.t }])) return; render(); toast(`Anotado en ${mealName(m).toLowerCase()}.`, async () => { await putFood(date, l); render(); }); },
@@ -405,9 +405,9 @@ if (chan) chan.onmessage = async e => { if (e.data === DB.name && !$('#dlg').ope
 function minute() {
   const t = D.today(Number(settings().dayEndsAt)); if (t !== TODAY) { TODAY = t; reindex(); if (!$('#dlg').open) render(); }
   const n = new Date(), now = n.getHours() * 60 + n.getMinutes();
-  S.habits.filter(h => h.reminder && Logic.isScheduled(h, TODAY) && !Logic.isDone(h, TODAY, IDX) && Logic.level(h, TODAY, IDX) !== 'rest').forEach(h => {
-    const p = Logic.periodProgress(h, IDX, TODAY, TODAY), [a, b] = h.reminder.split(':').map(Number), late = now - a * 60 - b, k = 'ritmo-aviso-' + h.id;
-    if (late < 0 || late > 5 || localStorage.getItem(k) === TODAY || (p && p.done >= p.quota)) return;
+  Logic.pending(S.habits, IDX, TODAY).forEach(h => {
+    const [a, b] = h.reminder.split(':').map(Number), late = now - a * 60 - b, k = 'ritmo-aviso-' + h.id;
+    if (late < 0 || late > 5 || localStorage.getItem(k) === TODAY) return;
     localStorage.setItem(k, TODAY);
     if ('Notification' in window && Notification.permission === 'granted') { try { new Notification(h.name, { body: 'Es la hora que elegiste.', icon: 'icons/icon-192.png', tag: h.id }); return; } catch (e) { /* algunos móviles solo admiten avisos del service worker */ } }
     toast('Recordatorio: ' + h.name);

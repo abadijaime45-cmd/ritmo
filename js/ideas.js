@@ -95,7 +95,121 @@ Un puño de pistaches|s||nueces|1|Sin sal, para llevar.
 Un puño de nueces|s||nueces|1|Con una fruta queda más completo.
 Huevo cocido|s|p|huevo|1|Deja varios listos en el refri.
 Pepino con limón|s|v||1|En rebanadas, con limón y chile.
-Fresas|s|f||1|Lávalas y listo.`.split('\n').map(l => { const [name, meals, tags, no, quick, how] = l.split('|'); return { name, meals, tags, no: no ? no.split(',') : [], quick: quick === '1', how }; });
+Fresas|s|f||1|Lávalas y listo.
+Omelette de espinaca y queso|de|pv|huevo,lacteos|1|Bate 2 huevos, añade espinaca y queso, y dobla.
+Huevos a la mexicana|de|pv|huevo|1|Huevo revuelto con jitomate, cebolla y chile.
+Huevos con nopales|de|pv|huevo|1|Saltea los nopales y añade 2 huevos.
+Huevo con ejotes|de|pv|huevo|1|Ejotes cocidos en trocitos con huevo revuelto.
+Claras con champiñones|de|pv|huevo|1|Champiñones salteados y claras en el mismo sartén.
+Huevo estrellado con frijoles|dce|p|huevo|1|Frijoles de la olla, un huevo y salsa casera.
+Taquitos de huevo y calabacita|de|pvh|huevo|1|Calabacita salteada con huevo en tortilla de maíz.
+Avena con manzana y canela|d|fh|gluten|1|Cuece la avena con manzana en cubos y canela.
+Avena con plátano y nueces|d|fh|gluten,nueces|1|Avena cocida, medio plátano y un puño de nueces.
+Avena de refri con fresas|ds|pfh|gluten,lacteos|0|Avena con yogur en un frasco toda la noche; fresas al servir.
+Yogur natural con papaya|ds|pf|lacteos|1|Papaya en cubos y yogur sin azúcar.
+Yogur con mango y chía|ds|pf|lacteos|1|Mango picado y una cucharada de chía.
+Queso cottage con piña|ds|pf|lacteos|1|Media taza de queso con piña en trozos.
+Tostadas de frijol y queso panela|de|ph|lacteos|1|Tostada horneada, frijoles, panela y jitomate.
+Pan integral con queso panela y jitomate|de|pvh|gluten,lacteos|1|Tuesta el pan y monta todo encima.
+Pan integral con crema de cacahuate y plátano|ds|fh|gluten,nueces|1|Una capa delgada y plátano en rodajas.
+Licuado de fresa y avena|d|pfh|gluten,lacteos|1|Leche, fresas y 2 cucharadas de avena; sin azúcar.
+Licuado de papaya y linaza|d|f||1|Papaya, agua o bebida vegetal y una cucharada de linaza.
+Fruta picada con semillas|ds|f||1|La fruta que tengas y semillas de calabaza encima.
+Tazón de quinoa con fruta|d|fh||0|Quinoa ya cocida, fruta y canela.
+Molletes ligeros con pico de gallo|de|pvh|gluten,lacteos|1|Pan integral, frijoles, poco queso y pico de gallo.
+Camote con yogur y canela|ds|ph|lacteos|1|Camote cocido, yogur natural y canela.
+Tostadas de atún con aguacate|ce|pvh|pescado|1|Atún con jitomate, cebolla y limón sobre tostada horneada.
+Ensalada de atún con frijoles|ce|pv|pescado|1|Atún, frijoles escurridos, cebolla, jitomate y limón.
+Aguacate relleno de atún|ce|pv|pescado|1|Medio aguacate con atún, jitomate y limón.
+Lechuga rellena de atún|ce|pv|pescado|1|Usa las hojas como tortilla.
+Ceviche de atún en lata|ce|pv|pescado|1|Atún, pepino, jitomate, cebolla y mucho limón.
+Tinga de pollo con tostadas|ce|pvh|pollo|0|Pollo deshebrado con jitomate, cebolla y chipotle.
+Tacos de pollo con nopales|ce|pvh|pollo|1|Pollo ya cocido y nopales asados en tortilla de maíz.
+Caldo de pollo con verduras|ce|pv|pollo|0|Pollo, zanahoria, calabacita y chayote en una olla.
+Pollo con brócoli salteado|ce|pv|pollo|1|Pollo en tiras y brócoli con ajo.
+Pollo al limón con arroz integral|ce|ph|pollo|0|Pollo a la plancha con limón y arroz ya cocido.
+Pollo al horno con papa y zanahoria|ce|pvh|pollo|0|Todo en una charola con aceite de oliva y orégano.
+Pollo con calabacitas y elote|ce|pvh|pollo|0|Guisa todo con jitomate en un solo sartén.
+Wrap de pollo y verduras|ce|pvh|gluten,pollo,lacteos|1|Tortilla integral, pollo, lechuga, jitomate y yogur.
+Ensalada de pollo con manzana|ce|pvf|pollo|1|Pollo ya cocido, manzana, apio y lechuga.
+Brochetas de pollo y pimiento|ce|pv|pollo|0|Alterna pollo y pimiento; al sartén o al horno.
+Picadillo de pavo con verduras|ce|pv|pollo|0|Pavo molido con zanahoria, papa y jitomate.
+Hamburguesa de pavo sin pan|ce|pv|pollo|0|Pavo molido a la plancha, envuelto en lechuga.
+Tortitas de pollo y zanahoria|ce|pv|pollo,huevo|0|Pollo deshebrado, zanahoria rallada y huevo; al sartén.
+Res magra con brócoli|ce|pv|carne|1|Tiras de res a fuego alto con brócoli y ajo.
+Bistec con nopales asados|ce|pv|carne|1|Bistec delgado, nopales y cebolla a la plancha.
+Picadillo de res con verduras|ce|pv|carne|0|Carne molida magra, zanahoria, calabacita y jitomate.
+Tacos de bistec con ensalada|ce|pvh|carne|1|Bistec en tiras, tortilla de maíz y ensalada al lado.
+Lomo de cerdo con ejotes|ce|pv|carne|0|Lomo magro a la plancha y ejotes al vapor.
+Salmón con espárragos|ce|pv|pescado|0|Al horno en la misma charola con limón.
+Pescado empapelado con verduras|ce|pv|pescado|0|Envuélvelo con jitomate, cebolla y calabacita; 20 minutos al horno.
+Tacos de pescado con col|ce|pvh|pescado|1|Pescado a la plancha, col rallada y limón.
+Camarones al ajo con calabacita|ce|pv|pescado|1|Camarones 4 minutos al sartén con ajo y calabacita.
+Camarones con arroz y verduras|ce|pvh|pescado|0|Usa arroz ya cocido y la verdura que tengas.
+Ceviche de pescado|ce|pv|pescado|0|Pescado ya cocido, picado con limón, pepino y jitomate.
+Sardinas con jitomate y pan integral|ce|pvh|pescado,gluten|1|Sardinas de lata, jitomate y cebolla sobre pan.
+Sopa de verduras|ce|v||0|Zanahoria, calabacita, ejotes y jitomate en caldo.
+Sopa de frijol|ce|p||1|Licúa frijoles con caldo y jitomate; calienta y sirve.
+Crema de calabacita sin crema|ce|v||0|Calabacita y cebolla cocidas, licuadas con su caldo.
+Crema de brócoli ligera|ce|v||0|Brócoli y papa cocidos, licuados con su caldo.
+Sopa de garbanzo con espinaca|ce|pv||1|Garbanzos cocidos, caldo, jitomate y espinaca.
+Caldo tlalpeño|ce|pv|pollo|0|Caldo de pollo con garbanzo, zanahoria y chipotle.
+Lentejas con arroz|ce|ph||0|Lentejas guisadas sobre arroz integral.
+Ensalada de lentejas|ce|pv||1|Lentejas cocidas, pepino, jitomate, cebolla y limón.
+Quinoa con verduras salteadas|ce|vh||0|Quinoa cocida y verdura salteada con ajo.
+Ensalada de quinoa y pepino|ce|vh||0|Quinoa fría, pepino, jitomate, perejil y limón.
+Arroz integral con huevo y verduras|ce|pvh|huevo|1|Arroz ya cocido, verdura picada y huevo al sartén.
+Tazón de arroz, frijoles y aguacate|ce|pvh||1|Arroz, frijoles, pico de gallo y aguacate.
+Pasta integral con verduras|ce|vh|gluten|0|Pasta con calabacita, jitomate y espinaca.
+Pasta integral con atún y jitomate|ce|pvh|gluten,pescado|0|Pasta, atún y salsa casera de jitomate.
+Espagueti de calabacita con pollo|ce|pv|pollo|1|Calabacita en tiras delgadas, pollo y jitomate.
+Pimientos rellenos de pollo|ce|pv|pollo|0|Rellena con pollo y verdura; 25 minutos al horno.
+Calabacitas rellenas de queso panela|ce|pv|lacteos|0|Ahueca, rellena con panela y jitomate, y hornea.
+Calabacitas a la mexicana|ce|v||1|Calabacita, elote, jitomate y cebolla en un sartén.
+Ensalada de nopales|ce|v||1|Nopales cocidos, jitomate, cebolla, cilantro y limón.
+Ensalada de espinaca, fresa y nuez|ce|vf|nueces|1|Espinaca, fresas y unas cuantas nueces.
+Ensalada griega|ce|pv|lacteos|1|Pepino, jitomate, cebolla, aceitunas y queso feta.
+Ensalada de betabel y naranja|ce|vf||1|Betabel cocido, naranja y hojas verdes.
+Ensalada de col y zanahoria|ce|v||1|Todo rallado con limón y un poco de aceite de oliva.
+Tacos de champiñones|ce|vh||1|Champiñones con ajo y epazote en tortilla de maíz.
+Tacos de frijol y aguacate|ce|pvh||1|Tortilla de maíz, frijoles, aguacate y pico de gallo.
+Quesadillas de champiñones|ce|pvh|lacteos|1|Tortilla de maíz, queso y champiñones al comal.
+Tostadas de nopales y panela|ce|pvh|lacteos|1|Nopales, panela y salsa sobre tostada horneada.
+Coliflor al horno con garbanzos|ce|pv||0|Una charola, aceite de oliva y especias; 30 minutos.
+Verduras al horno con pollo|ce|pv|pollo|0|Corta todo parecido y hornea en la misma charola.
+Arroz de coliflor con pollo|ce|pv|pollo|1|Coliflor rallada salteada con pollo y verdura.
+Tofu a la mexicana|dce|pv|soya|1|Desmorona el tofu y guísalo con jitomate, cebolla y chile.
+Tofu con brócoli y arroz|ce|pvh|soya|0|Tofu dorado, brócoli al vapor y arroz ya cocido.
+Papa al horno con queso cottage|ce|ph|lacteos|0|Papa con cáscara, queso cottage y cebollín.
+Camote relleno de frijoles|ce|ph||0|Camote al horno, frijoles, aguacate y limón.
+Panela asada con ensalada|ce|pv|lacteos|1|Dora la panela 2 minutos por lado y sirve con verdura.
+Pavo con pepino y aguacate en rollitos|ces|pv|pollo|1|Enrolla el pepino y el aguacate en pechuga de pavo.
+Manzana con crema de cacahuate|s|f|nueces|1|Una manzana en rebanadas y una cucharada.
+Plátano con canela|s|f||1|En rodajas, con canela.
+Pera en rebanadas|s|f||1|Bien lavada y con cáscara.
+Mango con chile y limón|s|f||1|En cubos, con chile sin azúcar.
+Papaya con limón|s|f||1|Una taza en cubos.
+Melón en cubos|s|f||1|Déjalo cortado en el refri.
+Uvas congeladas|s|f||1|Lávalas y congélalas; son como un dulce.
+Kiwi|s|f||1|Córtalo a la mitad y cómelo con cuchara.
+Mandarinas|s|f||1|Dos piezas, fáciles de llevar.
+Guayabas|s|f||1|Bien lavadas, enteras o en gajos.
+Jícama con limón y chile|s|v||1|En bastones, con chile sin azúcar.
+Zanahoria con limón|s|v||1|En bastones, lista en el refri.
+Apio con crema de cacahuate|s|v|nueces|1|Dos tallos y una cucharada.
+Jitomates cherry con panela|s|pv|lacteos|1|Un puño de jitomates y cubos de queso.
+Verduras con yogur y limón|s|pv|lacteos|1|Yogur natural, limón y ajo como aderezo.
+Totopos horneados con pico de gallo|s|vh||1|Hornea tortilla de maíz en triángulos.
+Palomitas naturales|s|h||1|Hechas en olla, con poca sal.
+Yogur natural con nueces|s|p|lacteos,nueces|1|Sin azúcar; dulce con fruta si quieres.
+Rollitos de pavo y queso|s|p|pollo,lacteos|1|Dos rebanadas de pavo con queso.
+Semillas de calabaza tostadas|s|p||1|Un puño, sin mucha sal.
+Cacahuates naturales|s|p|nueces|1|Un puño, sin freír.
+Paleta de yogur y fruta|s|pf|lacteos|0|Licúa, congela en moldes y listo.
+Licuado de plátano y cacao|s|f|lacteos|1|Leche, plátano y cacao sin azúcar.
+Queso panela con orégano|s|p|lacteos|1|En cubos, con orégano y limón.
+Chayote cocido con limón|s|v||1|En cubos, con limón y chile.
+Elote cocido con limón|s|h||1|Con limón y chile, sin mayonesa.`.split('\n').map(l => { const [name, meals, tags, no, quick, how] = l.split('|'); return { name, meals, tags, no: no ? no.split(',') : [], quick: quick === '1', how }; });
 const EVITAR = [['carne', 'Carne roja y cerdo'], ['pollo', 'Pollo'], ['pescado', 'Pescado y mariscos'], ['huevo', 'Huevo'], ['lacteos', 'Lácteos'], ['gluten', 'Gluten'], ['nueces', 'Nueces y cacahuate'], ['soya', 'Soya']];
 const APORTA = [['p', 'Proteína'], ['v', 'Verdura'], ['f', 'Fruta']];
 const evito = () => (S.settings.find(s => s.id === 'comida') || {}).no || [];
@@ -111,11 +225,15 @@ function ideasComida(meal, date) {
   const l = PLATOS.filter(x => x.meals.includes(meal) && puedo(x) && (ui.ideaF === 'p' ? x.tags.includes('p') : ui.ideaF === 'v' ? x.tags.includes('v') : ui.ideaF === 'f' ? x.tags.includes('f') : ui.ideaF === 'q' ? x.quick : true));
   return Logic.rankIdeas(l, { have: foodOf(date).map(f => aporta(f.t)).join(''), any: foodOf(date).length > 0, gym: date === TODAY && entrenoHoy(), recent: l.filter(x => recent.includes(plain(x.name))).map(x => x.name), seed: Number(date.slice(8)) });
 }
+// Dibujo para los platos sin foto: el primer ingrediente que reconozco en el nombre.
+const ICONOS = [['huevo|omelette|claras', '🍳'], ['avena|yogur|cottage|quinoa', '🥣'], ['licuado', '🥤'], ['atun|pescado|salmon|sardina', '🐟'], ['camaron', '🦐'], ['sopa|caldo|crema de|lenteja', '🍲'], ['taco|tostada|quesadilla|tinga|totopos', '🌮'], ['wrap', '🌯'], ['pollo|pavo', '🍗'], ['res|bistec|cerdo', '🥩'], ['pasta|espagueti', '🍝'], ['arroz', '🍚'], ['pan |molletes', '🍞'], ['ensalada|lechuga|chayote', '🥗'], ['manzana', '🍎'], ['platano', '🍌'], ['pera', '🍐'], ['mango|papaya', '🥭'], ['melon', '🍈'], ['uvas', '🍇'], ['kiwi', '🥝'], ['mandarina', '🍊'], ['zanahoria', '🥕'], ['jitomate', '🍅'], ['palomitas', '🍿'], ['elote', '🌽'], ['camote', '🍠'], ['papa', '🥔'], ['panela|queso', '🧀'], ['cacahuate|semilla', '🥜'], ['jicama', '🥕'], ['calabacita|coliflor', '🥦'], ['pimiento', '🫑'], ['fruta|guayaba', '🍓'], ['tofu', '🧊'], ['frijol', '🫘']].map(([r, i]) => [new RegExp('(^| )(' + r + ')'), i]);
+const iconoPlato = x => (ICONOS.find(([r]) => r.test(plain(x.name))) || [0, '🥬'])[1];
 function ideasHtml(meal, date) {
-  const l = ideasComida(meal, date), n = Math.min(4, l.length), at = l.length ? (ui.ideaN || 0) * 4 % l.length : 0, show = Array.from({ length: n }, (_, i) => l[(at + i) % l.length]);
+  const all = ideasComida(meal, date), l = all.filter(x => COMIDA_FOTO[x.name]), n = Math.min(4, l.length), at = l.length ? (ui.ideaN || 0) * 4 % l.length : 0, show = Array.from({ length: n }, (_, i) => l[(at + i) % l.length]), mas = all.filter(x => !show.includes(x)), ver = ui.ideaAll ? mas : mas.slice(0, 6);
   return `<section class="ideas"><header class="sh"><h2>${{ d: 'Ideas para el desayuno', c: 'Ideas para la comida', e: 'Ideas para la cena', s: 'Snacks saludables' }[meal]}</h2>${l.length > 4 ? btn('ideaMore', 'Ver otras', { cls: 'link' }) : ''}</header>
   <div class="chips slide" role="group" aria-label="Tipo de idea">${[['', 'Para ti'], ['p', 'Con proteína'], ...(meal === 's' ? [['f', 'Con fruta']] : [['v', 'Con verdura']]), ['q', 'Rápidas']].map(([v, t]) => btn('ideaF', t, { cls: 'chip', pressed: (ui.ideaF || '') === v, d: { v } })).join('')}</div>
-  ${show.length ? `<ul class="platos">${show.map(x => `<li>${fotoComida(x.name)}<div><strong>${x.name}</strong><p>${x.how}</p><small>${x.why}${x.quick ? ' · menos de 15 min' : ''}</small>${btn('foodQuick', 'Lo comí', { cls: 'btn small', d: { t: x.name }, aria: 'Anotar ' + x.name })}</div></li>`).join('')}</ul>` : '<p class="muted">Con lo que evitas no me queda ninguna de este tipo. Prueba otro filtro.</p>'}
+  ${show.length ? `<ul class="platos">${show.map(x => `<li>${fotoComida(x.name)}<div><strong>${x.name}</strong><p>${x.how}</p><small>${x.why}${x.quick ? ' · menos de 15 min' : ''}</small>${btn('foodQuick', 'Lo comí', { cls: 'btn small', d: { t: x.name }, aria: 'Anotar ' + x.name })}</div></li>`).join('')}</ul>` : all.length ? '' : '<p class="muted">Con lo que evitas no me queda ninguna de este tipo. Prueba otro filtro.</p>'}
+  ${mas.length ? `<h3>Más opciones fáciles</h3><ul class="rows ideal">${ver.map(x => `<li>${COMIDA_FOTO[x.name] ? img(`img/co/${COMIDA_FOTO[x.name]}.jpg`, 'th') : `<span class="th emo" aria-hidden="true">${iconoPlato(x)}</span>`}<span><strong>${x.name}</strong><small>${x.how}</small></span>${btn('foodQuick', 'Lo comí', { cls: 'btn small', d: { t: x.name }, aria: 'Anotar ' + x.name })}</li>`).join('')}</ul>${mas.length > 6 ? btn('ideaAll', ui.ideaAll ? 'Ver menos' : `Ver las ${all.length} opciones`) : ''}` : ''}
   <p class="muted">Ideas generales, no una dieta. ${evito().length ? 'Sin ' + EVITAR.filter(e => evito().includes(e[0])).map(e => e[1].toLowerCase()).join(', ') + '. Si tienes alergias, revisa siempre los ingredientes.' : ''} ${btn('foodAvoid', evito().length ? 'Cambiar lo que evito' : 'Hay cosas que no como', { cls: 'link' })}</p></section>`;
 }
 const avoidDialog = () => dialog('Lo que no como', `<form data-form="foodAvoid" class="form"><p>Lo quito de las opciones y de las ideas.</p><div class="chips">${EVITAR.map(([v, t]) => `<label class="chip"><input type="checkbox" name="no" value="${v}" ${evito().includes(v) ? 'checked' : ''}>${t}</label>`).join('')}</div><footer>${btn('closeDialog', 'Cancelar')}<button class="btn primary">Guardar</button></footer></form>`);

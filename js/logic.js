@@ -443,6 +443,10 @@
   const oldestGroup = l => l.reduce((a, b) => b.last < a.last ? b : a);
   const momentAt = hour => hour < 4 || hour >= 19 ? 'noche' : hour < 13 ? 'mañana' : 'tarde';
   const remindable = (h, today) => !!h.reminder && !h.archivedAt && !(h.pauses || []).some(p => !p.to);
+  // Hábitos con hora que ese día siguen sin marcar. Los de «veces por semana» dejan de avisar al cumplir el cupo.
+  const pending = (habits, idx, date) => habits.filter(h => remindable(h, date) && isScheduled(h, date) && !isDone(h, date, idx) && level(h, date, idx) !== 'rest').filter(h => { const p = periodProgress(h, idx, date, date); return !(p && p.done >= p.quota); }).sort((a, b) => a.reminder < b.reminder ? -1 : a.reminder > b.reminder ? 1 : a.order - b.order);
+  // Lo que faltaría cada día si no se marca nada más: lo lee la tarea que manda los avisos.
+  const alerts = (habits, idx, today, days) => Object.fromEntries(Array.from({ length: days }, (_, i) => D.add(today, i)).map(d => [d, pending(habits, idx, d).map(h => ({ h: h.reminder, n: /apost/i.test(h.name) ? 'tu hábito ' + h.icon : h.name }))]).filter(x => x[1].length));
   function firstReminder(h, today) { let d = maxK(today, h.startDate); for (let i = 0; i < 370 && !isScheduled(h, d); i++) d = D.add(d, 1); return d; }
   function ics(habits, today, link) {
     const esc = t => t.replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, ' ');
@@ -455,5 +459,5 @@
     return L.concat('END:VCALENDAR', '').join('\r\n');
   }
 
-  root.Logic = { D, momentAt, gymWeek, rankIdeas, oldestGroup, isMoney, yearGoal, bodyRows, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, exerciseWeeks, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, rrule, remindable, firstReminder, pct };
+  root.Logic = { D, momentAt, gymWeek, rankIdeas, oldestGroup, isMoney, yearGoal, bodyRows, TYPES, FREQS, MAX_REST, STORES, DIAS, isQuota, isTotal, entryId, segments, configAt, currentConfig, withConfig, isActive, isScheduled, buildIndex, levelOf, level, isDone, units, compliance, streak, periodProgress, dayStats, weekdayStats, restsUsed, total, validateHabit, goalProgress, goalDiagnosis, itemVolume, workoutVolume, e1rm, exerciseHistory, exerciseWeeks, recordFields, records, suggest, xpTotal, levelInfo, badges, insights, moodLinks, validateBackup, mergeOps, waterOps, csv, ics, rrule, pending, alerts, remindable, firstReminder, pct };
 })(globalThis);
