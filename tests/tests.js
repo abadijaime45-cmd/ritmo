@@ -134,6 +134,8 @@
     eq(r({ any: true, have: 'p' }).map(x => x.name), ['b', 'c', 'a']); eq(r({ any: true, have: 'p' })[0].why, 'Hoy no has anotado verdura'); eq(r({ gym: true })[0].name, 'b'); eq(r({ recent: ['a'] }).map(x => x.name), ['b', 'c', 'a']); eq(r({})[1].why, 'Lleva proteína, verdura y carbohidrato'); });
   test('qué entrenar: lo que lleva más tiempo sin hacerse', () => eq([L.oldestGroup([{ groups: 1, last: '2026-12-02' }, { groups: 2, last: '' }]).groups, L.oldestGroup([{ groups: 1, last: '' }, { groups: 2, last: '' }]).groups, L.oldestGroup([{ groups: 1, last: '2026-12-02' }, { groups: 2, last: '2026-12-01' }]).groups], [2, 1, 2]));
   test('ideas: los ejercicios recomendados existen en el catálogo', () => eq(Object.entries(BASE).flatMap(([g, l]) => l.filter(n => !findCat(n) || findCat(n).group !== g)), []));
+  test('fotos: cada ejercicio recomendado y cada músculo tiene la suya', () => eq([...Object.values(BASE).flat(), ...Object.values(PORTADA)].filter(n => !CON_FOTO.has(slugFoto(n))), []));
+  test('fotos: cada foto de comida es de un plato que existe', () => eq([Object.keys(COMIDA_FOTO).filter(n => !PLATOS.some(p => p.name === n)), PLATOS.filter(p => !COMIDA_FOTO[p.name])], [[], []]));
   test('Agua: de 8 vasos a 2,5 litros sin cambiar el nivel de ningún día', () => {
     const h = { id: 'a', name: 'Beber agua', type: 'counter', unit: 'vasos', step: 1, config: [{ from: '2026-01-01', freq: { kind: 'daily' }, goals: { min: 5, target: 8, ideal: null } }] };
     const entries = [1, 4, 5, 7, 8, 10].map(v => ({ id: 'a|' + v, habitId: 'a', date: '2026-01-02', value: v })), ops = Logic.waterOps({ habits: [h, { ...h, id: 'b', config: [{ ...h.config[0], goals: { min: null, target: 6, ideal: null } }] }], entries }, 9);

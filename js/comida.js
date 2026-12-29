@@ -32,5 +32,5 @@ function foodDialog(date, m, f) {
 const putFood = (date, food) => put('journal', { ...(S.journal.find(j => j.id === date) || { id: date, date, text: '' }), food });
 function foodCard() {
   const l = foodOf(TODAY), k = MEALS.find(x => x[0] === mealNow()), x = l.some(f => f.m === k[0]) ? null : ideasComida(k[2], TODAY)[0];
-  return `<section class="card"><h2>Comida</h2>${l.length ? `<p>${l.map(f => esc(f.t)).join(', ')}</p>` : '<p class="muted">Aún no has anotado nada hoy.</p>'}${x ? `<p class="muted">Idea para ${k[0] === 'desayuno' ? 'el desayuno' : 'la ' + k[0]}: <strong>${x.name}</strong></p>` : ''}<a class="btn small" href="#comida">Anotar</a></section>`;
+  return `<section class="card"><h2>Comida</h2>${l.length ? `<p>${l.map(f => esc(f.t)).join(', ')}</p>` : '<p class="muted">Aún no has anotado nada hoy.</p>'}${x ? `${fotoComida(x.name)}<p class="muted">Idea para ${k[0] === 'desayuno' ? 'el desayuno' : 'la ' + k[0]}: <strong>${x.name}</strong></p>` : ''}<a class="btn small" href="#comida">Anotar</a></section>`;
 }

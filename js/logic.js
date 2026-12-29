@@ -436,7 +436,7 @@
     const NAME = { p: 'proteína', v: 'verdura', f: 'fruta' };
     return list.map((x, i) => {
       const miss = c.any ? ['v', 'f', 'p'].filter(k => x.tags.includes(k) && !c.have.includes(k)) : [], fuel = c.gym && x.tags.includes('p') && x.tags.includes('h');
-      const why = miss.length ? 'Hoy no has anotado ' + NAME[miss[0]] : fuel ? 'Hoy entrenas: lleva proteína y carbohidrato' : 'Lleva ' + [...x.tags].map(k => NAME[k] || 'carbohidrato').join(', ').replace(/, ([^,]*)$/, ' y $1');
+      const why = miss.length ? 'Hoy no has anotado ' + NAME[miss[0]] : fuel ? 'Hoy entrenas: lleva proteína y carbohidrato' : !x.tags ? 'Fácil de llevar' : 'Lleva ' + [...x.tags].map(k => NAME[k] || 'carbohidrato').join(', ').replace(/, ([^,]*)$/, ' y $1');
       return { ...x, why, score: miss.length * 2 + (fuel ? 2 : 0) - (c.recent.includes(x.name) ? 9 : 0), i: (i + c.seed) % list.length };
     }).sort((a, b) => b.score - a.score || a.i - b.i);
   }
