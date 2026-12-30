@@ -94,7 +94,7 @@ export default {
     const v = await claves(env); if (!v) return;
     for (const id of await lista(env)) {
       try {
-        const u = await env.RITMO.get('u:' + id, 'json'), m = u && mensaje(u, ev.scheduledTime); if (!m) continue;
+        const u = await env.RITMO.get('u:' + id, 'json'), m = u && mensaje(u, Math.round(ev.scheduledTime / 60000) * 60000); if (!m) continue;
         const s = await enviar(u.sub, m, v); if (s === 404 || s === 410) await quitar(env, id); else if (s >= 300) console.error('Aviso rechazado', s);
       } catch (e) { console.error(e); }
     }

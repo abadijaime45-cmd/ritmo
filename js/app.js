@@ -78,6 +78,7 @@ async function snapshot(id) {
 }
 function importPreview(data) {
   $('#dlg').draft = data;
+  if (!S.habits.length && !S.entries.length && !S.workouts.length) return A.importMerge(); // aún no hay nada aquí: no hay qué decidir
   dialog('Importar datos', `<p>El archivo contiene ${plural(data.habits.length, 'hábito', 'hábitos')}, ${plural(data.entries.length, 'registro', 'registros')}, ${plural(data.goals.length, 'objetivo', 'objetivos')} y ${plural(data.workouts.length, 'entrenamiento', 'entrenamientos')}.</p><p><strong>Combinar</strong> conserva lo que tienes y añade lo que falta; si un registro existe en ambos, gana el más reciente. <strong>Reemplazar</strong> sustituye todo. Antes se guarda una copia automática.</p><footer class="wrap">${btn('closeDialog', 'Cancelar')}${btn('importAll', 'Reemplazar', { cls: 'btn danger' })}${btn('importMerge', 'Combinar', { cls: 'btn primary' })}</footer>`);
 }
 async function applyData(data, msg) {
@@ -251,6 +252,16 @@ const A = {
     Logic.STORES.forEach(s => { const m = new Map(S[s].map(x => [x.id, x])); d[s].forEach(x => { const c = m.get(x.id); if (!c) m.set(x.id, { ...x, updatedAt: stamp() }); else if ((x.updatedAt || 0) > (c.updatedAt || 0)) m.set(x.id, x); }); out[s] = [...m.values()]; });
     return applyData(out, 'Datos combinados.');
   },
+  async copyData() {
+    const t = backup(), ok = () => dialog('Datos copiados', '<p>Ahora abre el otro Ritmo desde su icono y toca <strong>Ya tengo un registro</strong> → <strong>Pegar mis datos</strong>.</p><p class="muted">Hazlo antes de copiar otra cosa. Llevan tus notas sin cifrar: no los pegues en otro sitio.</p>');
+    try { await navigator.clipboard.writeText(t); return ok(); } catch (e) { /* algunos visores no lo permiten: se prueba a la antigua */ }
+    dialog('Copiar mis datos', `<p>Mantén el dedo sobre el texto, toca <strong>Seleccionar todo</strong> y luego <strong>Copiar</strong>.</p><textarea class="copia" rows="5" readonly aria-label="Tus datos">${esc(t)}</textarea>`);
+    const x = $('#dlg .copia'); x.focus(); x.select(); x.setSelectionRange(0, t.length); let hecho = false; try { hecho = document.execCommand('copy'); } catch (e) { /* queda copiar a mano */ } if (hecho) ok();
+  },
+  async pasteData() {
+    dialog('Pegar mis datos', `<form data-form="paste" class="form"><p>Mantén el dedo en el recuadro y toca <strong>Pegar</strong>.</p>${field('Tus datos', '<textarea name="t" rows="5" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>')}<p class="err" role="alert"></p><footer><button class="btn primary">Cargar mis datos</button></footer></form>`);
+    try { const t = await navigator.clipboard.readText(), x = $('#dlg [name=t]'); if (x && !x.value && /"app":\s*"ritmo"/.test(t)) { x.value = t; x.form.requestSubmit(); } } catch (e) { /* se pega a mano */ }
+  },
   csv: () => download(fileName('.csv'), Logic.csv(S), 'text/csv'),
   async snaps() { const l = (await DB.snapshots()).sort((a, b) => b.at - a.at); dialog('Copias automáticas', `<p class="muted">Una al día, en este mismo navegador. Protegen de un error, no de perder el dispositivo.</p>${l.length ? `<ul class="list">${l.map(s => `<li><span class="hname">${new Date(s.at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}</span>${btn('restoreSnap', 'Revisar', { cls: 'btn small', d: { id: s.id } })}</li>`).join('')}</ul>` : '<p>Todavía no hay ninguna.</p>'}`); },
   async restoreSnap(d) { try { importPreview(Logic.validateBackup(JSON.parse((await DB.snapshots()).find(s => s.id === d.id).json))); } catch (e) { toast(e.message, null, true); } },
@@ -369,6 +380,10 @@ const F = {
     closeDialog(); ui.stale = false; render(); toast(e ? e.msg : 'Conectado. Todo está sincronizado.', null, !!e);
   },
   async lock(f, v) { if (v.p1.length < 10) return 'Usa al menos 10 caracteres.'; if (v.p1 !== v.p2) return 'Las frases no coinciden.'; const t = await Vault.lock(backup(), v.p1); download(fileName('-cifrada.json'), t, 'application/json'); await setSettings({ lastBackup: TODAY }); closeDialog(); render(); toast('Copia cifrada descargada.'); },
+  async paste(f, v) {
+    let o; try { o = JSON.parse(v.t.trim()); } catch (e) { return v.t.trim() ? 'Eso no son los datos de Ritmo. Vuelve al otro Ritmo y toca «Copiar mis datos» otra vez.' : 'El recuadro está vacío. Pega ahí tus datos.'; }
+    try { importPreview(Logic.validateBackup(o)); } catch (e) { return e.message; }
+  },
   async unlock(f, v) { try { importPreview(Logic.validateBackup(JSON.parse(await Vault.unlock(f.draft, v.p)))); } catch (e) { return e.message; } }
 };
 
