@@ -16,11 +16,11 @@ function applyOps(ops) {
 const save = (...list) => lock(async () => {
   const ops = list.flatMap(([s, act, v]) => act === 'del' ? [[s, act, v], ['deleted', 'put', { id: s + '|' + v, at: stamp() }]] : [[s, act, { ...v, updatedAt: stamp() }]]);
   try { await DB.write(ops); } catch (e) { console.error(e); toast('No se pudo guardar. Comprueba el espacio libre o si estás en navegación privada.', null, true); return false; }
-  applyOps(ops); Sync.touched(); return true;
+  applyOps(ops); Sync.touched(); if (typeof Avisos !== 'undefined') Avisos.soon(); return true;
 });
 const applyRemote = data => lock(async () => {
   const ops = Logic.mergeOps(S, data); if (!ops.length) return;
-  await DB.write(ops); applyOps(ops); TODAY = D.today(Number(settings().dayEndsAt)); theme(); ui.stale = true;
+  await DB.write(ops); applyOps(ops); TODAY = D.today(Number(settings().dayEndsAt)); theme(); ui.stale = true; if (typeof Avisos !== 'undefined') Avisos.soon();
 });
 // No redibujar mientras se escribe: se espera a que se cierre el formulario o se salga del campo.
 function refreshIfStale() { const a = document.activeElement; if (ui.stale && !$('#dlg').open && !(a && a.matches('input:not([type=checkbox]),textarea,select'))) { ui.stale = false; render(); } }
@@ -87,7 +87,7 @@ async function applyData(data, msg) {
     Logic.STORES.forEach(s => { kept.set(s, new Set(data[s].map(r => r.id))); });
     Logic.STORES.filter(s => s !== 'deleted').forEach(s => S[s].forEach(r => { if (!kept.get(s).has(r.id)) gone.set(s + '|' + r.id, { id: s + '|' + r.id, at: stamp() }); }));
     data.deleted = [...gone.values()];
-    await snapshot('antes-' + Date.now()); await DB.replaceAll(data); await reload(); Sync.touched(); closeDialog(); render(true); toast(msg); if (chan) chan.postMessage(DB.name); }
+    await snapshot('antes-' + Date.now()); await DB.replaceAll(data); await reload(); Sync.touched(); if (typeof Avisos !== 'undefined') Avisos.soon(); closeDialog(); render(true); toast(msg); if (chan) chan.postMessage(DB.name); }
   catch (e) { console.error(e); toast('No se pudo importar. Tus datos anteriores siguen intactos.', null, true); }
 }
 async function reload() {
@@ -264,6 +264,7 @@ const A = {
   async wipe() {
     if (self.EN_CLAUDE && !await confirmBox('Eliminar todos los datos', 'Se borrarán de tu cuenta y de este navegador hábitos, registros, entrenamientos y notas. No se puede deshacer. Cierra antes Ritmo en tus otros dispositivos.', 'Eliminar todo')) return;
     if (!self.EN_CLAUDE && !await confirmBox('Eliminar todos los datos', 'Se borrarán hábitos, registros, objetivos, entrenamientos, notas y copias automáticas de este navegador. No se puede deshacer.' + (Sync.on ? ' Este dispositivo se desconectará; para borrar también lo sincronizado, elimina el repositorio en GitHub y repite esto en tus otros dispositivos.' : '') + ' Descarga antes una copia si dudas.', 'Eliminar todo')) return;
+    if (typeof Avisos !== 'undefined' && Avisos.activos) { try { await Avisos.apagar(); } catch (e) { return toast('No pude apagar los avisos: ' + e.message + ' Inténtalo otra vez con conexión.', null, true); } }
     await Sync.disconnect(); await DB.destroy('ritmo'); localStorage.clear(); location.hash = 'hoy'; location.reload();
   }
 };
@@ -348,7 +349,7 @@ const F = {
   },
   async reminders(f, v) {
     const ops = activeHabits().filter(h => ('r-' + h.id) in v && (h.reminder || '') !== v['r-' + h.id]).map(h => ['habits', 'put', { ...h, reminder: v['r-' + h.id], avisos: [] }]); if (ops.length && !await save(...ops)) return;
-    render(); if (S.habits.some(h => Logic.remindable(h, TODAY))) calendarDialog(); else { closeDialog(); toast('Guardado, sin avisos.'); }
+    render(); if (typeof Avisos !== 'undefined' && Avisos.activos) { closeDialog(); toast('Horas guardadas.'); } else if (typeof Avisos !== 'undefined' && Avisos.hay) { closeDialog(); location.hash = 'ajustes'; toast('Horas guardadas. Activa los avisos para que suenen.'); } else if (S.habits.some(h => Logic.remindable(h, TODAY))) calendarDialog(); else { closeDialog(); toast('Guardado, sin avisos.'); }
   },
   async past(f, v) {
     if (!D.isKey(v.date) || v.date > TODAY) return 'Elige una fecha que no sea futura.'; const r = S.routines.find(x => x.id === v.routine);
@@ -403,12 +404,13 @@ if (chan) chan.onmessage = async e => { if (e.data === DB.name && !$('#dlg').ope
 
 /* ---------- Cambio de día y recordatorios (solo con la app abierta) ---------- */
 function minute() {
-  const t = D.today(Number(settings().dayEndsAt)); if (t !== TODAY) { TODAY = t; reindex(); if (!$('#dlg').open) render(); }
+  const t = D.today(Number(settings().dayEndsAt)); if (t !== TODAY) { TODAY = t; reindex(); if (typeof Avisos !== 'undefined') Avisos.soon(); if (!$('#dlg').open) render(); }
   const n = new Date(), now = n.getHours() * 60 + n.getMinutes();
   Logic.pending(S.habits, IDX, TODAY).forEach(({ habit: h, at }) => {
     const [a, b] = at.split(':').map(Number), late = now - a * 60 - b, k = 'ritmo-aviso-' + h.id + '-' + at;
     if (late < 0 || late > 5 || localStorage.getItem(k) === TODAY) return;
     localStorage.setItem(k, TODAY);
+    if (typeof Avisos !== 'undefined' && Avisos.activos) return; // ya lo manda el servicio
     if ('Notification' in window && Notification.permission === 'granted') { try { new Notification(h.name, { body: 'Es la hora que elegiste.', icon: 'icons/icon-192.png', tag: h.id }); return; } catch (e) { /* algunos móviles solo admiten avisos del service worker */ } }
     toast('Recordatorio: ' + h.name);
   });
@@ -420,7 +422,7 @@ document.addEventListener('DOMContentLoaded', async function boot() {
   try {
     localStorage.removeItem('ritmo-demo'); await DB.open('ritmo'); // el ejemplo no sobrevive a una recarga: siempre se empieza por lo tuyo
     await reload(); render();
-    setInterval(() => { tickTimer(); refreshIfStale(); }, 250); Sync.start().catch(console.error); setInterval(() => { if (!document.hidden) Sync.now(); }, 300000); addEventListener('online', () => Sync.now()); setInterval(minute, 30000); minute(); document.addEventListener('visibilitychange', () => { if (!document.hidden) minute(); Sync.now(); });
+    setInterval(() => { tickTimer(); refreshIfStale(); }, 250); Sync.start().catch(console.error); if (typeof Avisos !== 'undefined') Avisos.start().catch(console.error); setInterval(() => { if (!document.hidden) Sync.now(); }, 300000); addEventListener('online', () => Sync.now()); setInterval(minute, 30000); minute(); document.addEventListener('visibilitychange', () => { if (!document.hidden) minute(); Sync.now(); });
     snapshot(TODAY).catch(console.error);
   } catch (e) {
     // Si el navegador mezcla archivos de dos versiones, los pide de nuevo una sola vez.

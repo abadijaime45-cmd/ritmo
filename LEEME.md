@@ -57,6 +57,8 @@ También puedes abrir `http://localhost:5178/tests/`.
 | `js/ejercicios.js` | Catálogo de ejercicios por grupo muscular |
 | `js/claude.js` | Adaptación para la versión dentro de Claude |
 | `js/registro.js` | Bienvenida y registro de una persona nueva |
+| `js/avisos.js` | Activar los avisos y mandar al servicio lo que falta marcar (solo en esta página) |
+| `avisos/worker.js` | Servicio de avisos para Cloudflare Workers: necesita un KV enlazado como `RITMO` y el disparador `* * * * *` |
 | `js/views.js` | Resto de pantallas |
 | `js/resumen.js` | Progreso: semana, dinero y cuerpo |
 | `js/semana.js` | Entrenar: plan de la semana |

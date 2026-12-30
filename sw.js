@@ -1,7 +1,7 @@
 /* Primero la red (para recibir mejoras) y, si no hay, la copia guardada: la app abre sin conexión. */
 // Al publicar cambios, sube este número y los «?v=» de index.html a la vez.
-const CACHE = 'ritmo-v25';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/logic.js', 'js/db.js', 'js/demo.js', 'js/ui.js', 'js/sync.js', 'js/ejercicios.js', 'js/views.js', 'js/resumen.js', 'js/semana.js', 'js/fotos.js', 'js/ideas.js', 'js/comida.js', 'js/app.js', 'js/registro.js', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'ritmo-v26';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/logic.js', 'js/db.js', 'js/demo.js', 'js/ui.js', 'js/sync.js', 'js/ejercicios.js', 'js/views.js', 'js/resumen.js', 'js/semana.js', 'js/fotos.js', 'js/ideas.js', 'js/comida.js', 'js/app.js', 'js/registro.js', 'js/avisos.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ritmo-') && k !== CACHE && k !== 'ritmo-fotos').map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -12,3 +12,6 @@ self.addEventListener('fetch', e => {
     return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });
+// Avisos: el servicio manda título y texto ya cifrados para este dispositivo.
+self.addEventListener('push', e => { let m = {}; try { m = e.data.json(); } catch (x) { /* sin texto */ } e.waitUntil(self.registration.showNotification(m.title || 'Ritmo', { body: m.body || 'Tienes hábitos por marcar.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'es' })); });
+self.addEventListener('notificationclick', e => { e.notification.close(); const u = self.registration.scope + '#hoy'; e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l.length ? l[0].navigate(u).then(c => c && c.focus()).catch(() => l[0].focus()) : self.clients.openWindow(u))); });
